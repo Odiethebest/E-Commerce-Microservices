@@ -7,7 +7,7 @@
     <groupId>edu.neu.cs6650</groupId>
     <artifactId>CS6650</artifactId>
     <version>1.0-SNAPSHOT</version>
-    <relativePath>../pom.xml</relativePath>
+    <relativePath>../../pom.xml</relativePath>
   </parent>
 
   <artifactId>kv-node</artifactId>

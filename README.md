@@ -64,15 +64,11 @@ Product Service (good/bad instances) is deployed independently and routed by com
 
 | Path | Purpose |
 |---|---|
-| `shopping-cart-service/` | Cart APIs, checkout orchestration, RabbitMQ producer |
-| `credit-card-authorizer/` | Payment authorization API |
-| `bad-product-service/` | Product API with configurable failure rate |
-| `warehouse-consumer/` | Multi-thread RabbitMQ consumer with manual ack |
-| `generated-client/` | A2 OpenAPI generated Java SDK (`org.openapitools:openapi-java-client`) |
-| `client-part1/`, `client-part2/`, `single-thread-test/` | A2 load/perf client implementations |
-| `kv-node/`, `load-tester/` | A4 distributed KV service and workload generator |
-| `docker-compose.yml` | Main local integration stack |
-| `infrastructure/`, `terraform/`, `scripts/`, `tests/` | Infra and test assets |
+| `services/` | Runtime services: shopping cart, credit card, product, warehouse, KV node |
+| `clients/` | OpenAPI SDK and load/performance clients |
+| `deploy/` | Docker Compose entrypoints for local environments |
+| `infra/` | Terraform and ops scripts/assets |
+| `api/` | OpenAPI contract and IDL helper scripts |
 | `docs/` | Active docs + archived historical markdowns |
 
 ---
@@ -100,15 +96,22 @@ Core local ports (default):
 ### Build shared SDK and services
 
 ```bash
-mvn -f generated-client/pom.xml -DskipTests install
-mvn -f shopping-cart-service/pom.xml -DskipTests package
-mvn -f kv-node/pom.xml -DskipTests package
+mvn -f clients/generated-client/pom.xml -DskipTests install
+mvn -f services/shopping-cart-service/pom.xml -DskipTests package
+mvn -f services/kv-node/pom.xml -DskipTests package
 ```
 
 ### Run full local stack
 
 ```bash
-docker compose up --build
+docker compose -f deploy/docker-compose.yml up --build
+```
+
+KV-only cluster variants:
+
+```bash
+docker compose -f deploy/docker-compose.leader-follower.yml up --build
+docker compose -f deploy/docker-compose.leaderless.yml up --build
 ```
 
 ---
@@ -116,9 +119,9 @@ docker compose up --build
 ## Testing
 
 ```bash
-mvn -f shopping-cart-service/pom.xml test
-mvn -f credit-card-authorizer/pom.xml test
-mvn -f warehouse-consumer/pom.xml test
+mvn -f services/shopping-cart-service/pom.xml test
+mvn -f services/credit-card-authorizer/pom.xml test
+mvn -f services/warehouse-consumer/pom.xml test
 ```
 
 Note: Some historical modules may have environment/JDK-specific test behavior; prefer module-level runs.

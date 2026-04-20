@@ -18,7 +18,7 @@ services:
 
   credit-card-authorizer:
     build:
-      context: ./credit-card-authorizer
+      context: ../services/credit-card-authorizer
       dockerfile: Dockerfile
     container_name: credit-card-authorizer
     ports:
@@ -26,8 +26,8 @@ services:
 
   shopping-cart-service:
     build:
-      context: .
-      dockerfile: shopping-cart-service/Dockerfile
+      context: ..
+      dockerfile: services/shopping-cart-service/Dockerfile
     container_name: shopping-cart-service
     depends_on:
       rabbitmq:
@@ -51,8 +51,8 @@ services:
 
   kv-node:
     build:
-      context: .
-      dockerfile: kv-node/Dockerfile
+      context: ..
+      dockerfile: services/kv-node/Dockerfile
     container_name: kv-node
     environment:
       ROLE: leader
@@ -64,7 +64,7 @@ services:
   product-good-a:
     image: cs6650/product-service:local
     build:
-      context: ./bad-product-service
+      context: ../services/bad-product-service
       dockerfile: Dockerfile
     container_name: product-good-a
     environment:
@@ -89,7 +89,7 @@ services:
 
   warehouse-consumer:
     build:
-      context: ./warehouse-consumer
+      context: ../services/warehouse-consumer
       dockerfile: Dockerfile
     container_name: warehouse-consumer
     depends_on:

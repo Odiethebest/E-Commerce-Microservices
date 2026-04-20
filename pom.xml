@@ -10,8 +10,8 @@
   <name>CS6650</name>
 
   <modules>
-    <module>kv-node</module>
-    <module>load-tester</module>
+    <module>services/kv-node</module>
+    <module>clients/load-tester</module>
   </modules>
 
   <properties>

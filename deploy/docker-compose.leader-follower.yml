@@ -1,8 +1,8 @@
 services:
   node1:
     build:
-      context: .
-      dockerfile: kv-node/Dockerfile
+      context: ..
+      dockerfile: services/kv-node/Dockerfile
     image: cs6650/kv-node:latest
     container_name: node1
     environment:
