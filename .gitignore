@@ -1,7 +1,39 @@
+# OS / Editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+
+# Java / Maven
 target/
 *.class
 *.jar
-.idea/
-*.iml
-.DS_Store
-generated-client/
+*.war
+
+# Python
+__pycache__/
+*.pyc
+
+# Terraform
+.terraform/
+.terraform.lock.hcl
+terraform.tfvars
+*.tfvars
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Local secrets / generated outputs
+*.pem
+results_wr*_threads*.csv
+
+# Local migration leftovers from repo merge
+.git_3/
+.git_4/
+.claude/

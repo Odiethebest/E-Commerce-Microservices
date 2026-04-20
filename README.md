@@ -1,62 +1,137 @@
-# CS6650 Assignment 2 - Load Testing Client
+# E-Commerce Microservices
 
-## Group Members
-- Ziqi(Odie)Yang, Runxin(Alex)Shao
+> Consolidated course project for a distributed e-commerce system, with reusable API client tooling (A2) and distributed KV infrastructure (A4).
 
-## Project Structure
+[![Java](https://img.shields.io/badge/Java-17-007396?logo=openjdk)](https://openjdk.org/projects/jdk/17/)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.x-6DB33F?logo=springboot)](https://spring.io/projects/spring-boot)
+[![RabbitMQ](https://img.shields.io/badge/RabbitMQ-3.13-FF6600?logo=rabbitmq)](https://www.rabbitmq.com/)
+[![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+
+---
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Architecture](#architecture)
+- [Repository Layout](#repository-layout)
+- [Services](#services)
+- [Getting Started](#getting-started)
+- [Testing](#testing)
+- [Documentation](#documentation)
+- [License](#license)
+
+---
+
+## Overview
+
+This repository combines multiple assignment stages into one engineering workspace:
+
+- **Business flow (A3 core)**: product service, shopping cart, credit-card authorization, RabbitMQ order pipeline, warehouse consumer.
+- **Client/tooling reuse (A2)**: generated OpenAPI Java client and load-test client patterns.
+- **Distributed storage reuse (A4)**: replicated key-value node and load tester, now usable as optional cart snapshot storage.
+
+The current integration direction is:
+
+1. Use A2 generated client as the shared API SDK.
+2. Keep A3 services as the primary e-commerce workflow.
+3. Reuse A4 KV service where distributed state is needed.
+
+---
+
+## Architecture
+
 ```
-assignment2/
-├── single-thread-test/    # Single-threaded baseline test
-├── client-part1/          # Multi-threaded client (basic)
-├── client-part2/          # Multi-threaded client (with latency stats)
-├── generated-client/      # Auto-generated API client from OpenAPI spec
-└── idl/                   # OpenAPI specification files
+Client
+  │
+  ├── HTTP API
+  ▼
+Shopping Cart Service ───────▶ Credit Card Authorizer
+  │
+  ├── publish order (JSON)
+  ▼
+RabbitMQ ───────────────▶ Warehouse Consumer
+  │
+  └── optional cart snapshot persistence
+      ▼
+      KV Node (A4)
+
+Product Service (good/bad instances) is deployed independently and routed by compose/ALB setup.
 ```
 
-Server code is in `../assignment1-echo-service/`
+---
 
-## Prerequisites
-- JDK 17
-- Maven
-- openapi-generator CLI (for regenerating client)
+## Repository Layout
 
-## How to Run
+| Path | Purpose |
+|---|---|
+| `shopping-cart-service/` | Cart APIs, checkout orchestration, RabbitMQ producer |
+| `credit-card-authorizer/` | Payment authorization API |
+| `bad-product-service/` | Product API with configurable failure rate |
+| `warehouse-consumer/` | Multi-thread RabbitMQ consumer with manual ack |
+| `generated-client/` | A2 OpenAPI generated Java SDK (`org.openapitools:openapi-java-client`) |
+| `client-part1/`, `client-part2/`, `single-thread-test/` | A2 load/perf client implementations |
+| `kv-node/`, `load-tester/` | A4 distributed KV service and workload generator |
+| `docker-compose.yml` | Main local integration stack |
+| `infrastructure/`, `terraform/`, `scripts/`, `tests/` | Infra and test assets |
+| `docs/` | Active docs + archived historical markdowns |
 
-### 1. Generate API Client (if needed)
+---
+
+## Services
+
+Core local ports (default):
+
+- `8080`: Product Service
+- `8081`: Shopping Cart Service
+- `8082`: Credit Card Authorizer
+- `8085`: KV Node (optional integration path)
+- `5672` / `15672`: RabbitMQ AMQP / Management UI
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- Java 17+
+- Maven 3.8+
+- Docker + Docker Compose
+
+### Build shared SDK and services
+
 ```bash
-cd assignment2
-openapi-generator generate \
-  -i idl/improved_api.yaml \
-  -g java \
-  -o generated-client \
-  --additional-properties=library=native,java8=false,dateLibrary=java8,apiPackage=io.swagger.client.api,modelPackage=io.swagger.client.model,invokerPackage=io.swagger.client
-cd generated-client && mvn clean install -DskipTests
+mvn -f generated-client/pom.xml -DskipTests install
+mvn -f shopping-cart-service/pom.xml -DskipTests package
+mvn -f kv-node/pom.xml -DskipTests package
 ```
 
-### 2. Single-Thread Test
-```bash
-cd single-thread-test
-mvn clean compile exec:java -Dexec.mainClass="com.cs6650.client.SingleThreadTest" -Dexec.args="<SERVER_URL>"
-```
-Example: `-Dexec.args="http://54.213.223.204:8080/api"`
+### Run full local stack
 
-### 3. Client Part 1 (Multi-threaded)
 ```bash
-cd client-part1
-mvn clean compile exec:java -Dexec.mainClass="com.cs6650.client.LoadTestClient" -Dexec.args="<NUM_THREADS> <SERVER_URL>"
+docker compose up --build
 ```
-Example: `-Dexec.args="32 http://54.213.223.204:8080/api"`
 
-### 4. Client Part 2 (With Statistics)
-```bash
-cd client-part2
-mvn clean compile exec:java -Dexec.mainClass="com.cs6650.client.LoadTestClient2" -Dexec.args="<NUM_THREADS> <SERVER_URL>"
-```
-Outputs `records.csv` for throughput plotting.
+---
 
-### 5. Generate Throughput Plot
+## Testing
+
 ```bash
-cd client-part2
-pip3 install matplotlib
-python3 plot_throughput.py records.csv
+mvn -f shopping-cart-service/pom.xml test
+mvn -f credit-card-authorizer/pom.xml test
+mvn -f warehouse-consumer/pom.xml test
 ```
+
+Note: Some historical modules may have environment/JDK-specific test behavior; prefer module-level runs.
+
+---
+
+## Documentation
+
+- Active docs: `docs/`
+- Historical markdowns moved from root: `docs/archive/`
+
+---
+
+## License
+
+This project is licensed under the MIT License. See [LICENSE](LICENSE).

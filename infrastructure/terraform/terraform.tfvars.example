@@ -1,0 +1,16 @@
+aws_region         = "us-east-1"
+availability_zones = ["us-east-1a", "us-east-1b"]
+
+# For AWS Learner Lab (no iam:CreateRole), reuse the existing lab role.
+# existing_ecs_task_execution_role_arn = "arn:aws:iam::123456789012:role/LabRole"
+# existing_ecs_task_role_arn           = "arn:aws:iam::123456789012:role/LabRole"
+
+# Replace all image URIs with your own ECR images before apply.
+shopping_cart_image = "123456789012.dkr.ecr.us-east-1.amazonaws.com/shopping-cart-service:latest"
+credit_card_image   = "123456789012.dkr.ecr.us-east-1.amazonaws.com/credit-card-authorizer:latest"
+product_image       = "123456789012.dkr.ecr.us-east-1.amazonaws.com/product-service:latest"
+bad_product_image   = "123456789012.dkr.ecr.us-east-1.amazonaws.com/bad-product-service:latest"
+warehouse_image     = "123456789012.dkr.ecr.us-east-1.amazonaws.com/warehouse-consumer:latest"
+
+# Restrict this in real deployments.
+admin_cidr = "0.0.0.0/0"
