@@ -4,10 +4,10 @@
   <modelVersion>4.0.0</modelVersion>
 
   <groupId>edu.neu.cs6650</groupId>
-  <artifactId>cs6650-assignment4</artifactId>
+  <artifactId>CS6650</artifactId>
   <version>1.0-SNAPSHOT</version>
   <packaging>pom</packaging>
-  <name>CS6650 Assignment 4</name>
+  <name>CS6650</name>
 
   <modules>
     <module>kv-node</module>
