@@ -1,13 +1,16 @@
 package com.example.shoppingcart;
 
+import com.example.shoppingcart.api.ServiceException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.http.HttpStatus;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RabbitMQProducerTest {
@@ -43,6 +46,17 @@ class RabbitMQProducerTest {
         assertFalse(rabbitTemplate.correlationData.getId().isBlank());
     }
 
+    @Test
+    void sendOrderMapsBrokerNackToServiceException() {
+        rabbitTemplate.nextAck = false;
+
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> producer.sendOrder("{\"order_id\":\"abc-123\"}"));
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, ex.getStatus());
+        assertEquals("ORDER_PUBLISH_FAILED", ex.getCode());
+    }
+
     private static class RecordingRabbitTemplate extends RabbitTemplate {
         private boolean confirmCallbackSet;
         private boolean returnsCallbackSet;
@@ -50,6 +64,7 @@ class RabbitMQProducerTest {
         private String routingKey;
         private Object message;
         private CorrelationData correlationData;
+        private boolean nextAck = true;
 
         @Override
         public void setConfirmCallback(ConfirmCallback confirmCallback) {
@@ -71,7 +86,8 @@ class RabbitMQProducerTest {
             this.routingKey = routingKey;
             this.message = object;
             this.correlationData = correlationData;
-            correlationData.getFuture().complete(new CorrelationData.Confirm(true, null));
+            correlationData.getFuture().complete(new CorrelationData.Confirm(nextAck, nextAck ? null : "nack"));
+            nextAck = true;
         }
     }
 }

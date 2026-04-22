@@ -1,11 +1,13 @@
 package com.example.shoppingcart;
 
+import com.example.shoppingcart.api.ServiceException;
 import com.example.shoppingcart.external.OrderPublisher;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.amqp.rabbit.connection.CorrelationData;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 import jakarta.annotation.PostConstruct;
@@ -67,10 +69,20 @@ public class RabbitMQProducer implements OrderPublisher {
         try {
             CorrelationData.Confirm confirm = correlationData.getFuture().get(5, TimeUnit.SECONDS);
             if (!confirm.isAck()) {
-                throw new IllegalStateException("RabbitMQ did not ack message: " + confirm.getReason());
+                throw new ServiceException(
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        "ORDER_PUBLISH_FAILED",
+                        "RabbitMQ did not acknowledge message"
+                );
             }
+        } catch (ServiceException ex) {
+            throw ex;
         } catch (Exception ex) {
-            throw new IllegalStateException("Failed to publish order message", ex);
+            throw new ServiceException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "ORDER_PUBLISH_FAILED",
+                    "Failed to publish order message"
+            );
         }
 
         log.info("Sent message to queue '{}': {}", queueName, message);

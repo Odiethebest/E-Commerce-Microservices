@@ -19,14 +19,16 @@ class ShoppingCartServiceTest {
 
     private InMemorySnapshotStore snapshotStore;
     private RecordingAuthorizer paymentAuthorizer;
-    private RecordingPublisher publisher;
+    private RecordingPublisher recordingPublisher;
+    private OrderPublisher publisher;
     private ShoppingCartService service;
 
     @BeforeEach
     void setUp() {
         snapshotStore = new InMemorySnapshotStore();
         paymentAuthorizer = new RecordingAuthorizer(PaymentAuthorizer.Result.APPROVED);
-        publisher = new RecordingPublisher();
+        recordingPublisher = new RecordingPublisher();
+        publisher = recordingPublisher;
         service = new ShoppingCartService(paymentAuthorizer, publisher, snapshotStore, new ObjectMapper());
     }
 
@@ -37,7 +39,7 @@ class ShoppingCartServiceTest {
 
         int orderId = service.checkout(cartId, "1234-5678-9012-3456");
         assertEquals(1, orderId);
-        assertEquals(1, publisher.publishCount);
+        assertEquals(1, recordingPublisher.publishCount);
     }
 
     @Test
@@ -71,7 +73,7 @@ class ShoppingCartServiceTest {
         int secondOrderId = service.checkout(cartId, "1234-5678-9012-3456");
 
         assertEquals(firstOrderId, secondOrderId);
-        assertEquals(1, publisher.publishCount);
+        assertEquals(1, recordingPublisher.publishCount);
         assertEquals(1, paymentAuthorizer.callCount);
     }
 
@@ -87,12 +89,37 @@ class ShoppingCartServiceTest {
         assertEquals("INVALID_STATE", ex.getCode());
     }
 
+    @Test
+    void checkoutMapsPublishFailureConsistently() {
+        publisher = new FailingPublisher();
+        service = new ShoppingCartService(paymentAuthorizer, publisher, snapshotStore, new ObjectMapper());
+
+        int cartId = service.createCart(1001);
+        service.addItem(cartId, 10, 2);
+
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> service.checkout(cartId, "1234-5678-9012-3456"));
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, ex.getStatus());
+        assertEquals("ORDER_PUBLISH_FAILED", ex.getCode());
+    }
+
     private static class RecordingPublisher implements OrderPublisher {
         int publishCount;
 
         @Override
         public void publish(String message) {
             publishCount++;
+        }
+    }
+
+    private static class FailingPublisher implements OrderPublisher {
+        @Override
+        public void publish(String message) {
+            throw new ServiceException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "ORDER_PUBLISH_FAILED",
+                    "Failed to publish order message"
+            );
         }
     }
 
