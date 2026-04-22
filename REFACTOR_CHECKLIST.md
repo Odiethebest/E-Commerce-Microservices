@@ -115,7 +115,7 @@
 
 - [x] Split docs into:
   - [x] `docs/runbooks/` (current operational docs)
-  - [x] `docs/archive/` (historical assignment artifacts)
+  - [x] historical assignment artifacts migrated or removed from active tree
 - [x] Update outdated paths and old folder names in active docs.
 - [x] Keep design rationale docs for A2/A3/A4 reuse decisions.
 

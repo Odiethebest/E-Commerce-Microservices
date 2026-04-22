@@ -30,6 +30,33 @@ docker compose -f deploy/docker-compose.kv.yml -f deploy/docker-compose.leaderle
 
 ## AWS Workflow (Active Stack)
 
+### 0. AWS preflight checklist
+
+Before `apply`, verify:
+
+```bash
+# Correct account and region context
+aws sts get-caller-identity
+aws configure get region
+
+# Terraform inputs are present
+cp -n infra/terraform/terraform.tfvars.example infra/terraform/terraform.tfvars
+
+# Infrastructure syntax/shape checks
+terraform -chdir=infra/terraform init -backend=false
+terraform -chdir=infra/terraform validate
+```
+
+After `apply`, run a minimal readiness check:
+
+```bash
+terraform -chdir=infra/terraform output
+infra/scripts/deploy-aws.sh
+CONFIGS=w5r1 RATIOS=0.01 THREADS=2 DURATION_SECONDS=8 infra/scripts/run-aws-experiments.sh
+```
+
+This short run verifies KV deployment, load-tester connectivity, and result collection before launching the full matrix.
+
 ### 1. Terraform init/validate/apply
 
 ```bash

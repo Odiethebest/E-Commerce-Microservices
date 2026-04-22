@@ -1,7 +1,6 @@
 # Documentation Index
 
 - `runbooks/`: current, authoritative operational documentation.
-- `archive/`: historical assignment artifacts; non-authoritative.
 
 Recommended starting points in `runbooks/`:
 
@@ -9,4 +8,4 @@ Recommended starting points in `runbooks/`:
 - `service-conventions.md`
 - `failure-modes.md`
 
-For day-to-day development and operations, only use `runbooks/`.
+All active development and operations guidance lives in `runbooks/`.

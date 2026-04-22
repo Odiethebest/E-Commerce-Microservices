@@ -9,7 +9,7 @@ cd "${REPO_ROOT}"
 JAVA_FILES=()
 while IFS= read -r file; do
   JAVA_FILES+=("${file}")
-done < <(git ls-files '*.java' ':!:clients/generated-client/**' ':!:docs/archive/**')
+done < <(git ls-files '*.java' ':!:clients/generated-client/**')
 
 if [[ "${#JAVA_FILES[@]}" -eq 0 ]]; then
   echo "No Java files found."

@@ -134,7 +134,6 @@ Root is intentionally limited to repository-level control files and top-level mo
 - Build/governance: `pom.xml`, `.github/workflows/`, `REFACTOR_CHECKLIST.md`
 - Project docs: `README.md`, `LICENSE`
 - Maintained module roots: `api/`, `services/`, `clients/`, `deploy/`, `infra/`, `docs/`, `tests/`, `scripts/`
-- Archived planning docs are under `docs/archive/` (for example `docs/archive/FRONTEND_API_RESERVE.md`)
 
 ---
 
@@ -220,7 +219,6 @@ mvn -q -pl services/shopping-cart-service -am test
 - Failure-mode contract: `docs/runbooks/failure-modes.md`
 - Deploy compose usage matrix: `deploy/README.md`
 - API contract-first workflow: `api/README.md`
-- Historical docs (non-authoritative): `docs/archive/`
 
 ---
 

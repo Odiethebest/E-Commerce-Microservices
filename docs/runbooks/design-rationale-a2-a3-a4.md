@@ -17,4 +17,13 @@
 
 - One root build/test path for maintained modules.
 - One compose path per runtime mode (core, KV leader-follower, KV leaderless).
-- Historical assignment artifacts moved to archive/legacy locations to reduce ambiguity.
+- Historical assignment artifacts removed from active documentation paths to reduce ambiguity.
+
+## Frontend Boundary Reserve
+
+If a web frontend is introduced later, keep one public API boundary and do not expose internal service endpoints directly.
+
+- Public boundary should be versioned (`/api/v1/*`) behind a gateway/BFF layer.
+- Internal-only surfaces remain private (payment internals, warehouse consumer, KV node replication APIs, broker interfaces).
+- Checkout submission should preserve idempotent semantics via `Idempotency-Key`.
+- Error schema and `X-Request-Id` propagation should stay aligned with current service conventions.
