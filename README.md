@@ -37,6 +37,9 @@ This repository provides one cohesive engineering workspace for e-commerce servi
 - **Contract-first API toolchain**: OpenAPI contract with generated Java SDK.
 - **Optional distributed storage path**: replicated KV node and load tester for cart snapshot and consistency experiments.
 
+For a product level narrative of why this system exists and how it evolved, see [docs/product.md](docs/product.md).
+For day to day engineering and operations guidance, start with [docs/runbooks/local-development.md](docs/runbooks/local-development.md).
+
 ## Canonical Architecture Statement
 
 The repository has one canonical architecture boundary:
@@ -57,17 +60,37 @@ The repository has one canonical architecture boundary:
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  C[Client] --> SC[Shopping Cart Service]
-  SC --> CCA[Credit Card Authorizer]
-  SC -->|publish order JSON| MQ[RabbitMQ]
-  MQ --> WC[Warehouse Consumer]
-  SC -->|optional cart snapshot| KV[KV Node]
-  PS[Product Service] -. independent runtime .-> C
+```text
+E-Commerce Microservices
+├── api/
+│   ├── openapi.yaml
+│   └── scripts/
+├── services/
+│   ├── shopping-cart-service/
+│   ├── credit-card-authorizer/
+│   ├── bad-product-service/
+│   ├── warehouse-consumer/
+│   └── kv-node/                        # optional path
+├── clients/
+│   ├── generated-client/
+│   └── load-tester/                    # optional path
+├── deploy/
+│   ├── docker-compose.yml              # core runtime
+│   ├── docker-compose.kv.yml           # KV base
+│   ├── docker-compose.leader-follower.yml
+│   └── docker-compose.leaderless.yml
+├── infra/
+│   ├── terraform/
+│   └── scripts/
+├── tests/
+│   ├── integration/
+│   └── smoke/
+├── scripts/
+└── docs/
+    └── runbooks/
 ```
 
-Product service runs independently (error rate controlled by `PRODUCT_SERVICE_ERROR_RATE`).
+Core checkout flow is implemented across `shopping-cart-service`, `credit-card-authorizer`, `RabbitMQ`, and `warehouse-consumer`.
 
 ---
 
@@ -129,7 +152,7 @@ Workflow file: `.github/workflows/ci.yml`.
 
 Root is intentionally limited to repository-level control files and top-level modules:
 
-- Build/governance: `pom.xml`, `.github/workflows/`, `REFACTOR_CHECKLIST.md`
+- Build/governance: `pom.xml`, `.github/workflows/`, `docs/REFACTOR_CHECKLIST.md`
 - Project docs: `README.md`, `LICENSE`
 - Maintained module roots: `api/`, `services/`, `clients/`, `deploy/`, `infra/`, `docs/`, `tests/`, `scripts/`
 
@@ -212,10 +235,14 @@ mvn -q -pl services/shopping-cart-service -am test
 
 ## Documentation
 
-- Operational docs: `docs/runbooks/`
-- Failure-mode contract: `docs/runbooks/failure-modes.md`
-- Deploy compose usage matrix: `deploy/README.md`
-- API contract-first workflow: `api/README.md`
+- Product story and context: [docs/product.md](docs/product.md)
+- Runbooks index: [docs/README.md](docs/README.md)
+- Local workflow: [docs/runbooks/local-development.md](docs/runbooks/local-development.md)
+- Failure mode contract: [docs/runbooks/failure-modes.md](docs/runbooks/failure-modes.md)
+- Service conventions: [docs/runbooks/service-conventions.md](docs/runbooks/service-conventions.md)
+- Architecture rationale: [docs/runbooks/design-rationale-a2-a3-a4.md](docs/runbooks/design-rationale-a2-a3-a4.md)
+- Deploy compose usage matrix: [deploy/README.md](deploy/README.md)
+- API contract-first workflow: [api/README.md](api/README.md)
 
 ---
 
