@@ -156,10 +156,10 @@
 
 ## P3 - Finish and freeze
 
-- [ ] Repository tree review: confirm root is minimal and intentional.
-- [ ] Remove dead scripts, dead docs, and stale references.
-- [ ] Publish final `README` quickstart + architecture diagram aligned with code.
-- [ ] Tag a baseline release (e.g., `v1-refactor-baseline`).
+- [x] Repository tree review: confirm root is minimal and intentional.
+- [x] Remove dead scripts, dead docs, and stale references.
+- [x] Publish final `README` quickstart + architecture diagram aligned with code.
+- [x] Tag a baseline release (e.g., `v1-refactor-baseline`).
 
 **Done when**
 - The repository is ready for feature development without further structural cleanup.

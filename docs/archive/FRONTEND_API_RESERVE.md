@@ -1,4 +1,6 @@
-# Frontend API Reserve Plan
+# Frontend API Reserve Plan (Archived)
+
+> Historical planning document. Non-authoritative after refactor freeze.
 
 ## 1. Objective
 

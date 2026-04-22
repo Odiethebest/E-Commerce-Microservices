@@ -19,8 +19,9 @@
 - [Build Entrypoint Policy](#build-entrypoint-policy)
 - [CI Minimum Gates](#ci-minimum-gates)
 - [Repository Layout](#repository-layout)
+- [Root Tree Review (P3)](#root-tree-review-p3)
 - [Services](#services)
-- [Getting Started](#getting-started)
+- [Quickstart (Final)](#quickstart-final)
 - [Testing](#testing)
 - [Infrastructure](#infrastructure)
 - [Documentation](#documentation)
@@ -58,23 +59,17 @@ The repository has one canonical architecture boundary:
 
 ## Architecture
 
+```mermaid
+flowchart LR
+  C[Client] --> SC[Shopping Cart Service]
+  SC --> CCA[Credit Card Authorizer]
+  SC -->|publish order JSON| MQ[RabbitMQ]
+  MQ --> WC[Warehouse Consumer]
+  SC -->|optional cart snapshot| KV[KV Node (A4)]
+  PS[Product Service] -. independent runtime .-> C
 ```
-Client
-  │
-  ├── HTTP API
-  ▼
-Shopping Cart Service ───────▶ Credit Card Authorizer
-  │
-  ├── publish order (JSON)
-  ▼
-RabbitMQ ───────────────▶ Warehouse Consumer
-  │
-  └── optional cart snapshot persistence
-      ▼
-      KV Node (A4)
 
-Product Service (good/bad instances) is deployed independently and routed by compose/ALB setup.
-```
+Product service runs independently (error rate controlled by `PRODUCT_SERVICE_ERROR_RATE`).
 
 ---
 
@@ -132,6 +127,17 @@ Workflow file: `.github/workflows/ci.yml`.
 
 ---
 
+## Root Tree Review (P3)
+
+Root is intentionally limited to repository-level control files and top-level modules:
+
+- Build/governance: `pom.xml`, `.github/workflows/`, `REFACTOR_CHECKLIST.md`
+- Project docs: `README.md`, `LICENSE`
+- Maintained module roots: `api/`, `services/`, `clients/`, `deploy/`, `infra/`, `docs/`, `tests/`, `scripts/`
+- Archived planning docs are under `docs/archive/` (for example `docs/archive/FRONTEND_API_RESERVE.md`)
+
+---
+
 ## Services
 
 Core local ports (default):
@@ -144,7 +150,7 @@ Core local ports (default):
 
 ---
 
-## Getting Started
+## Quickstart (Final)
 
 ### Prerequisites
 
@@ -152,19 +158,32 @@ Core local ports (default):
 - Maven 3.8+
 - Docker + Docker Compose
 
-### Build shared SDK and services
+### 1. Build maintained modules
 
 ```bash
 mvn -q -DskipTests package
 ```
 
-### Run full local stack
+### 2. Run unit tests
+
+```bash
+mvn -q test
+```
+
+### 3. Start core runtime (A3 + A2 path)
 
 ```bash
 docker compose -f deploy/docker-compose.yml --env-file deploy/.env.example up --build
 ```
 
-KV-only cluster variants:
+### 4. Run compose smoke/integration checks
+
+```bash
+tests/smoke/run-compose-modes.sh
+tests/integration/run-compose-integration.sh
+```
+
+### 5. Optional KV-only modes
 
 ```bash
 docker compose -f deploy/docker-compose.kv.yml -f deploy/docker-compose.leader-follower.yml --env-file deploy/.env.example up --build

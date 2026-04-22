@@ -51,7 +51,7 @@ operation type, key, latency, version, and staleness flag.
 ## Script Overview
 
 ```
-scripts/
+infra/scripts/
 ├── deploy-aws.sh          # Builds jars, deploys to EC2, writes systemd unit files
 ├── run-aws-experiments.sh # Orchestrates the full 4×4 matrix from local machine
 └── remote-runner.sh       # Self-contained runner for EC2; survives local shutdown
@@ -118,7 +118,7 @@ For each config in [w5r1, w3r3, w1r5, leaderless]:
      b. Set RESULT_DIR, MODE, WRITE_RATIO, THREADS, DURATION_SECONDS, KEY_SPACE
      c. Execute /opt/cs6650-a4/run-load-test.sh (runs the Java load tester)
      d. Rename the output CSV to include the config name
-     e. SCP the CSV back to load-tester/results/aws-final/<config>/
+     e. SCP the CSV back to clients/load-tester/results/aws-final/<config>/
 ```
 
 **Limitation:** the script runs as a foreground process on the local machine.
@@ -171,7 +171,7 @@ restarts the daemon. This is ~10× faster than a full redeploy.
 ```
 Leader-Follower node 0 (leader):
   ROLE=leader
-  FOLLOWER_URLS=http://10.20.2.202:8080,...
+  FOLLOWER_URLS=http://<private-ip-2>:8080,...
 
 Leader-Follower nodes 1–4 (followers):
   ROLE=follower
@@ -197,11 +197,11 @@ inside it continue unaffected.
 
 ```bash
 # Full 4×4 matrix from scratch
-./scripts/run-aws-experiments.sh
+infra/scripts/run-aws-experiments.sh
 
 # Override specific variables
 CONFIGS="w3r3 w1r5" RATIOS="0.01 0.10" DURATION_SECONDS=120 \
-  ./scripts/run-aws-experiments.sh
+  infra/scripts/run-aws-experiments.sh
 ```
 
 ### Option B — Detached on EC2 (survives local shutdown)
@@ -209,14 +209,14 @@ CONFIGS="w3r3 w1r5" RATIOS="0.01 0.10" DURATION_SECONDS=120 \
 ```bash
 # 1. Upload the key so the load tester can SSH to KV nodes
 scp -i cs6650-a4-key.pem cs6650-a4-key.pem \
-  ec2-user@18.204.230.145:/opt/cs6650-a4/cs6650-a4-key.pem
+  ec2-user@<load-tester-public-ip>:/opt/cs6650-a4/cs6650-a4-key.pem
 
 # 2. Upload the runner script
-scp -i cs6650-a4-key.pem scripts/remote-runner.sh \
-  ec2-user@18.204.230.145:/opt/cs6650-a4/remote-runner.sh
+scp -i cs6650-a4-key.pem infra/scripts/remote-runner.sh \
+  ec2-user@<load-tester-public-ip>:/opt/cs6650-a4/remote-runner.sh
 
 # 3. SSH in, start a detached screen session
-ssh -i cs6650-a4-key.pem ec2-user@18.204.230.145
+ssh -i cs6650-a4-key.pem ec2-user@<load-tester-public-ip>
 screen -S exp
 bash /opt/cs6650-a4/remote-runner.sh | tee /opt/cs6650-a4/runner.log
 # Ctrl-A D  to detach (process keeps running)
@@ -224,7 +224,7 @@ bash /opt/cs6650-a4/remote-runner.sh | tee /opt/cs6650-a4/runner.log
 
 Or as a one-liner:
 ```bash
-ssh -i cs6650-a4-key.pem ec2-user@18.204.230.145 \
+ssh -i cs6650-a4-key.pem ec2-user@<load-tester-public-ip> \
   "screen -dmS exp bash -c \
    'bash /opt/cs6650-a4/remote-runner.sh > /opt/cs6650-a4/runner.log 2>&1'"
 ```
@@ -243,7 +243,7 @@ If the script stops mid-run (SSH disconnect, script error), check which CSVs
 already exist on the load tester:
 
 ```bash
-ssh -i cs6650-a4-key.pem ec2-user@18.204.230.145 \
+ssh -i cs6650-a4-key.pem ec2-user@<load-tester-public-ip> \
   "find /opt/cs6650-a4/results -name '*.csv' | sort"
 ```
 
@@ -255,7 +255,7 @@ Alternatively, set `CONFIGS` and `RATIOS` when calling
 
 ```bash
 # Resume from w1r5 onwards
-CONFIGS="w1r5 leaderless" ./scripts/run-aws-experiments.sh
+CONFIGS="w1r5 leaderless" infra/scripts/run-aws-experiments.sh
 ```
 
 ---
@@ -264,18 +264,18 @@ CONFIGS="w1r5 leaderless" ./scripts/run-aws-experiments.sh
 
 **Tail the log** (while the run is active):
 ```bash
-ssh -i cs6650-a4-key.pem ec2-user@18.204.230.145 \
+ssh -i cs6650-a4-key.pem ec2-user@<load-tester-public-ip> \
   "tail -f /opt/cs6650-a4/runner.log"
 ```
 
 **Check the screen session is alive:**
 ```bash
-ssh -i cs6650-a4-key.pem ec2-user@18.204.230.145 "screen -ls"
+ssh -i cs6650-a4-key.pem ec2-user@<load-tester-public-ip> "screen -ls"
 ```
 
 **Count completed runs:**
 ```bash
-ssh -i cs6650-a4-key.pem ec2-user@18.204.230.145 \
+ssh -i cs6650-a4-key.pem ec2-user@<load-tester-public-ip> \
   "find /opt/cs6650-a4/results -name '*_threads32.csv' | wc -l"
 ```
 
@@ -288,16 +288,16 @@ After some or all runs complete, pull CSVs to the local results directory:
 ```bash
 # Pull everything from all configs
 for config in w5r1 w3r3 w1r5 leaderless; do
-  mkdir -p load-tester/results/aws-final/$config
+  mkdir -p clients/load-tester/results/aws-final/$config
   scp -i cs6650-a4-key.pem \
-    "ec2-user@18.204.230.145:/opt/cs6650-a4/results/$config/*.csv" \
-    "load-tester/results/aws-final/$config/"
+    "ec2-user@<load-tester-public-ip>:/opt/cs6650-a4/results/$config/*.csv" \
+    "clients/load-tester/results/aws-final/$config/"
 done
 ```
 
 Then regenerate plots:
 ```bash
-cd load-tester
+cd clients/load-tester
 RESULTS_DIR=results/aws-final python3 plot.py
 ```
 
@@ -309,7 +309,7 @@ RESULTS_DIR=results/aws-final python3 plot.py
 |---|---|---|
 | Raw output (load tester) | `results_wr<N>_threads<T>.csv` | `results_wr50_threads32.csv` |
 | Renamed by runner | `<config>_results_wr<N>_threads<T>.csv` | `w3r3_results_wr50_threads32.csv` |
-| Local (pulled) | `load-tester/results/aws-final/<config>/<above>` | `load-tester/results/aws-final/w3r3/w3r3_results_wr50_threads32.csv` |
+| Local (pulled) | `clients/load-tester/results/aws-final/<config>/<above>` | `clients/load-tester/results/aws-final/w3r3/w3r3_results_wr50_threads32.csv` |
 
 The rename step adds the config prefix so that multiple runs can coexist in the
 same directory without collisions, and so that `plot.py` can identify which
