@@ -196,6 +196,7 @@ mvn -q -pl services/shopping-cart-service -am test
 ## Documentation
 
 - Operational docs: `docs/runbooks/`
+- Failure-mode contract: `docs/runbooks/failure-modes.md`
 - Deploy compose usage matrix: `deploy/README.md`
 - API contract-first workflow: `api/README.md`
 - Historical docs (non-authoritative): `docs/archive/`
