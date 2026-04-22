@@ -40,3 +40,9 @@ KV leaderless:
 ```bash
 docker compose -f deploy/docker-compose.kv.yml -f deploy/docker-compose.leaderless.yml --env-file deploy/.env.example up --build
 ```
+
+## Minimal Integration Suite
+
+```bash
+tests/integration/run-compose-integration.sh
+```
