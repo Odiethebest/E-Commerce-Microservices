@@ -12,6 +12,5 @@ This directory keeps only maintained tooling in the primary path.
 - `legacy/client-part1/`
 - `legacy/client-part2/`
 - `legacy/single-thread-test/`
-- `legacy/load-test-client/`
 
 Legacy clients are historical assignment artifacts and non-authoritative.

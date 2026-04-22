@@ -32,6 +32,8 @@ override.tf.json
 # Local secrets / generated outputs
 *.pem
 results_wr*_threads*.csv
+clients/legacy/client-part2/records.csv
+clients/legacy/client-part2/throughput_plot.png
 
 # Local migration leftovers from repo merge
 .git_3/
