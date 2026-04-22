@@ -90,7 +90,7 @@
 - [x] Classify clients into:
   - [x] active tools
   - [x] legacy experiment artifacts
-- [x] Move legacy clients (`client-part1`, `client-part2`, `single-thread-test`) to a clearly marked legacy path or docs archive.
+- [x] Remove legacy clients (`client-part1`, `client-part2`, `single-thread-test`) from `clients/` and keep historical context in archive docs.
 - [x] Keep `generated-client` and `load-tester` as maintained modules.
 - [x] Remove repository noise from experiment outputs (large CSV/PNG artifacts), keep only reproducibility scripts and minimal sample output.
 - [x] Align default endpoints with current deployed routes.
