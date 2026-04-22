@@ -208,15 +208,15 @@ CONFIGS="w3r3 w1r5" RATIOS="0.01 0.10" DURATION_SECONDS=120 \
 
 ```bash
 # 1. Upload the key so the load tester can SSH to KV nodes
-scp -i cs6650-a4-key.pem cs6650-a4-key.pem \
-  ec2-user@<load-tester-public-ip>:/opt/cs6650-a4/cs6650-a4-key.pem
+scp -i infra/key infra/key \
+  ec2-user@<load-tester-public-ip>:/opt/cs6650-a4/key
 
 # 2. Upload the runner script
-scp -i cs6650-a4-key.pem infra/scripts/remote-runner.sh \
+scp -i infra/key infra/scripts/remote-runner.sh \
   ec2-user@<load-tester-public-ip>:/opt/cs6650-a4/remote-runner.sh
 
 # 3. SSH in, start a detached screen session
-ssh -i cs6650-a4-key.pem ec2-user@<load-tester-public-ip>
+ssh -i infra/key ec2-user@<load-tester-public-ip>
 screen -S exp
 bash /opt/cs6650-a4/remote-runner.sh | tee /opt/cs6650-a4/runner.log
 # Ctrl-A D  to detach (process keeps running)
@@ -224,7 +224,7 @@ bash /opt/cs6650-a4/remote-runner.sh | tee /opt/cs6650-a4/runner.log
 
 Or as a one-liner:
 ```bash
-ssh -i cs6650-a4-key.pem ec2-user@<load-tester-public-ip> \
+ssh -i infra/key ec2-user@<load-tester-public-ip> \
   "screen -dmS exp bash -c \
    'bash /opt/cs6650-a4/remote-runner.sh > /opt/cs6650-a4/runner.log 2>&1'"
 ```
@@ -232,7 +232,7 @@ ssh -i cs6650-a4-key.pem ec2-user@<load-tester-public-ip> \
 **Prerequisites for Option B:**
 - The load tester security group must allow SSH (port 22) to the KV nodes
   security group (add once with AWS CLI or Terraform).
-- The SSH key must be present at `/opt/cs6650-a4/cs6650-a4-key.pem` on the
+- The SSH key must be present at `/opt/cs6650-a4/key` on the
   load tester.
 
 ---
@@ -243,7 +243,7 @@ If the script stops mid-run (SSH disconnect, script error), check which CSVs
 already exist on the load tester:
 
 ```bash
-ssh -i cs6650-a4-key.pem ec2-user@<load-tester-public-ip> \
+ssh -i infra/key ec2-user@<load-tester-public-ip> \
   "find /opt/cs6650-a4/results -name '*.csv' | sort"
 ```
 
@@ -264,18 +264,18 @@ CONFIGS="w1r5 leaderless" infra/scripts/run-aws-experiments.sh
 
 **Tail the log** (while the run is active):
 ```bash
-ssh -i cs6650-a4-key.pem ec2-user@<load-tester-public-ip> \
+ssh -i infra/key ec2-user@<load-tester-public-ip> \
   "tail -f /opt/cs6650-a4/runner.log"
 ```
 
 **Check the screen session is alive:**
 ```bash
-ssh -i cs6650-a4-key.pem ec2-user@<load-tester-public-ip> "screen -ls"
+ssh -i infra/key ec2-user@<load-tester-public-ip> "screen -ls"
 ```
 
 **Count completed runs:**
 ```bash
-ssh -i cs6650-a4-key.pem ec2-user@<load-tester-public-ip> \
+ssh -i infra/key ec2-user@<load-tester-public-ip> \
   "find /opt/cs6650-a4/results -name '*_threads32.csv' | wc -l"
 ```
 
@@ -289,7 +289,7 @@ After some or all runs complete, pull CSVs to the local results directory:
 # Pull everything from all configs
 for config in w5r1 w3r3 w1r5 leaderless; do
   mkdir -p clients/load-tester/results/aws-final/$config
-  scp -i cs6650-a4-key.pem \
+  scp -i infra/key \
     "ec2-user@<load-tester-public-ip>:/opt/cs6650-a4/results/$config/*.csv" \
     "clients/load-tester/results/aws-final/$config/"
 done

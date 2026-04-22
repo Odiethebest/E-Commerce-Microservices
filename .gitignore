@@ -31,6 +31,7 @@ override.tf.json
 
 # Local secrets / generated outputs
 *.pem
+infra/key
 results_wr*_threads*.csv
 
 # Local migration leftovers from repo merge

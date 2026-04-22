@@ -7,7 +7,7 @@
 
 set -euo pipefail
 
-KEY="${KEY:-/opt/cs6650-a4/cs6650-a4-key.pem}"
+KEY="${KEY:-/opt/cs6650-a4/key}"
 APP_DIR="${APP_DIR:-/opt/cs6650-a4}"
 CLUSTER_ENV="${CLUSTER_ENV:-${APP_DIR}/cluster.env}"
 RESULTS_BASE="${RESULTS_BASE:-${APP_DIR}/results}"

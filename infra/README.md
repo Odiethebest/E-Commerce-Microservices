@@ -98,7 +98,7 @@ infra/scripts/run-aws-experiments.sh
 Run detached on load tester:
 
 ```bash
-ssh -i infra/cs6650-a4-key.pem ec2-user@<load-tester-public-ip>
+ssh -i infra/key ec2-user@<load-tester-public-ip>
 screen -S exp
 bash /opt/cs6650-a4/remote-runner.sh | tee /opt/cs6650-a4/runner.log
 ```
