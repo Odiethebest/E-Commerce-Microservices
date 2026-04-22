@@ -197,7 +197,7 @@ curl -X POST http://localhost:8082/credit-card-authorizer/authorize \
 
 **Manual load testing (external tool/script)**
 
-- `load-test-client/` in this repo is a placeholder only
+- historical `load-test-client/` placeholder path was removed during refactor
 - Send 200,000 `POST /shopping-carts/{id}/checkout` requests to ALB
 - Thread count configurable via command line arg
 - Print: successful count, failed count, wall time, throughput (req/sec)

@@ -17,7 +17,7 @@ This document reflects the **current codebase and runtime behavior** in this rep
 |------------------|------|------|
 | Yunhong Huang    | ShoppingCart Service (`Spring Boot`), RabbitMQ Producer (`RabbitTemplate`) | Implemented cart APIs (`create`, `addItem`, `get`, `checkout`); built checkout order payload (`order_id` + `items`) and published to `warehouse_queue`; configured publisher confirms/returns and message correlation IDs for broker delivery tracking. |
 | Qingyu Cheng     | Warehouse Consumer (`com.rabbitmq.client`), concurrency (`Thread`, `AtomicInteger`, `ConcurrentHashMap`) | Built multi-thread RabbitMQ consumer (`NUM_CONSUMER_THREADS`) with per-thread channel model; implemented manual ACK flow (`basicConsume autoAck=false` + `basicAck`) and `basicQos(1)` back-pressure; added shutdown summary output for total orders and per-product quantities, plus queue/env-based broker wiring. |
-| Runxin Shao      | Credit Card Authorizer (`Spring Boot`, `jakarta.validation`), Bad Product Service (`Spring Boot`) | Implemented `/credit-card-authorizer/authorize` with card-format validation and configurable approval rate (`creditcard.authorization.approval-rate`, default `0.9`) returning `200/402`; implemented bad product APIs with configurable failure injection (`product.service.error-rate`, default `0.5`) returning `201/503` to demonstrate ALB ATW behavior while keeping `/health` always `200`; kept `load-test-client/` as placeholder in repo for external load testing workflow. |
+| Runxin Shao      | Credit Card Authorizer (`Spring Boot`, `jakarta.validation`), Bad Product Service (`Spring Boot`) | Implemented `/credit-card-authorizer/authorize` with card-format validation and configurable approval rate (`creditcard.authorization.approval-rate`, default `0.9`) returning `200/402`; implemented bad product APIs with configurable failure injection (`product.service.error-rate`, default `0.5`) returning `201/503` to demonstrate ALB ATW behavior while keeping `/health` always `200`; ran load testing via external tooling (historical placeholder path removed during refactor). |
 | Ziqi Yang (Odie) | Infrastructure as Code (`Terraform`), deployment (`AWS ECS/Fargate`, `ALB`, `NLB`), local orchestration (`Docker Compose`) | Implemented Terraform for VPC/public subnets, security groups, ECS cluster/services, RabbitMQ NLB (`5672/15672`), and ALB listener rules for `/product*`, `/shopping-carts*`, `/credit-card*`; configured target groups with ATW-related settings (`weighted_random` + anomaly mitigation `on`) and deployment outputs (ALB/RabbitMQ endpoints); maintained compose-level service wiring/env configuration and delivery documentation/report artifacts. |
 
 ## Repository Reality Check
@@ -29,12 +29,12 @@ Implemented service folders:
 - `warehouse-consumer/`
 - `infrastructure/terraform/`
 
-Placeholder folders (currently only `.gitkeep`):
-- `load-test-client/`
+Historical placeholder path:
+- `load-test-client/` (removed during refactor cleanup)
 
 Load testing note:
-- `load-test-client/` is intentionally a placeholder in this repo.
 - Load testing is run manually using external tooling/scripts.
+- Maintained in-repo tooling is under `clients/load-tester/`.
 
 Important local composition detail:
 - `docker-compose.yml` builds one image from `bad-product-service` and runs:

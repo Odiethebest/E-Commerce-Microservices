@@ -62,7 +62,7 @@ cs6650-a3/
 ├── credit-card-authorizer/      # Credit Card Authorizer (Module 3)
 ├── warehouse-consumer/          # Warehouse RabbitMQ Consumer (Module 2)
 ├── bad-product-service/         # Product Service returning 50% 503s (Module 3)
-├── load-test-client/            # Placeholder only; load testing is run manually outside repo
+├── clients/load-tester/         # Maintained load-testing tooling in the refactored repository
 ├── infrastructure/
 │   └── terraform/               # ALB, Target Groups, ECS, RabbitMQ (Module 4)
 ├── docker-compose.yml           # Local development orchestration (Module 4)
