@@ -1,6 +1,6 @@
 # E-Commerce Microservices
 
-> Consolidated course project for a distributed e-commerce system, with reusable API client tooling (A2) and distributed KV infrastructure (A4).
+> Production-oriented microservices repository for e-commerce workflows, contract-first APIs, and optional distributed KV integration.
 
 [![AWS](https://img.shields.io/badge/AWS-Cloud-232F3E?logo=amazonaws)](https://aws.amazon.com/)
 [![Terraform](https://img.shields.io/badge/Terraform-IaC-7B42BC?logo=terraform)](https://www.terraform.io/)
@@ -19,9 +19,9 @@
 - [Build Entrypoint Policy](#build-entrypoint-policy)
 - [CI Minimum Gates](#ci-minimum-gates)
 - [Repository Layout](#repository-layout)
-- [Root Tree Review (P3)](#root-tree-review-p3)
+- [Root Structure](#root-structure)
 - [Services](#services)
-- [Quickstart (Final)](#quickstart-final)
+- [Quickstart](#quickstart)
 - [Testing](#testing)
 - [Infrastructure](#infrastructure)
 - [Documentation](#documentation)
@@ -31,11 +31,11 @@
 
 ## Overview
 
-This repository combines multiple assignment stages into one engineering workspace:
+This repository provides one cohesive engineering workspace for e-commerce services:
 
-- **Business flow (A3 core)**: product service, shopping cart, credit-card authorization, RabbitMQ order pipeline, warehouse consumer.
-- **Client/tooling reuse (A2)**: generated OpenAPI Java client and load-test client patterns.
-- **Distributed storage reuse (A4)**: replicated key-value node and load tester, now usable as optional cart snapshot storage.
+- **Core business flow**: product service, shopping cart, credit-card authorization, RabbitMQ order pipeline, warehouse consumer.
+- **Contract-first API toolchain**: OpenAPI contract with generated Java SDK.
+- **Optional distributed storage path**: replicated KV node and load tester for cart snapshot and consistency experiments.
 
 ## Canonical Architecture Statement
 
@@ -52,8 +52,6 @@ The repository has one canonical architecture boundary:
   - `services/kv-node`
   - `clients/load-tester`
   - KV snapshot integration from shopping cart via `KV_ENABLED`
-- **Archived (non-authoritative)**:
-  - Historical Terraform/ECS stack moved to `infra/archive/terraform-ecs-a3`
 
 ---
 
@@ -65,7 +63,7 @@ flowchart LR
   SC --> CCA[Credit Card Authorizer]
   SC -->|publish order JSON| MQ[RabbitMQ]
   MQ --> WC[Warehouse Consumer]
-  SC -->|optional cart snapshot| KV[KV Node (A4)]
+  SC -->|optional cart snapshot| KV[KV Node]
   PS[Product Service] -. independent runtime .-> C
 ```
 
@@ -123,11 +121,11 @@ Workflow file: `.github/workflows/ci.yml`.
 | `deploy/` | Docker Compose entrypoints for local environments |
 | `infra/` | Terraform and ops scripts/assets |
 | `api/` | OpenAPI contract and IDL helper scripts |
-| `docs/` | Active docs + archived historical markdowns |
+| `docs/` | Active runbooks and operational documentation |
 
 ---
 
-## Root Tree Review (P3)
+## Root Structure
 
 Root is intentionally limited to repository-level control files and top-level modules:
 
@@ -149,7 +147,7 @@ Core local ports (default):
 
 ---
 
-## Quickstart (Final)
+## Quickstart
 
 ### Prerequisites
 
@@ -169,7 +167,7 @@ mvn -q -DskipTests package
 mvn -q test
 ```
 
-### 3. Start core runtime (A3 + A2 path)
+### 3. Start core runtime
 
 ```bash
 docker compose -f deploy/docker-compose.yml --env-file deploy/.env.example up --build
@@ -208,7 +206,6 @@ mvn -q -pl services/shopping-cart-service -am test
 ## Infrastructure
 
 - Active Terraform source-of-truth: `infra/terraform`
-- Archived Terraform stack: `infra/archive/terraform-ecs-a3`
 - Infra runbook: `infra/README.md`
 
 ---
