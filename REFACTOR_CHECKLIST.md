@@ -22,13 +22,13 @@
 
 ### Root `/`
 
-- [ ] Define one canonical architecture statement in `README.md` (what is core vs optional).
-- [ ] Standardize build entrypoint policy (root build vs module build responsibilities).
-- [ ] Add/verify CI minimum gates:
-  - [ ] Maven build
-  - [ ] Unit tests
-  - [ ] Docker Compose config validation
-  - [ ] Terraform validation
+- [x] Define one canonical architecture statement in `README.md` (what is core vs optional).
+- [x] Standardize build entrypoint policy (root build vs module build responsibilities).
+- [x] Add/verify CI minimum gates:
+  - [x] Maven build
+  - [x] Unit tests
+  - [x] Docker Compose config validation
+  - [x] Terraform validation
 
 **Done when**
 - New clone can run a documented build path without guessing.
@@ -36,12 +36,12 @@
 
 ### `infra/`
 
-- [ ] Resolve dual Terraform stacks:
-  - [ ] Choose one as active (`infra/terraform` or `infra/infrastructure/terraform`)
-  - [ ] Move the other to archive or remove it
-- [ ] Fix broken script paths after repo reorg (currently old jar paths are referenced).
-- [ ] Remove hardcoded environment data from scripts (IPs, ALB DNS, local absolute assumptions).
-- [ ] Add `infra/README.md` runbook for local + AWS workflow.
+- [x] Resolve dual Terraform stacks:
+  - [x] Choose one as active (`infra/terraform` or `infra/infrastructure/terraform`)
+  - [x] Move the other to archive or remove it
+- [x] Fix broken script paths after repo reorg (currently old jar paths are referenced).
+- [x] Remove hardcoded environment data from scripts (IPs, ALB DNS, local absolute assumptions).
+- [x] Add `infra/README.md` runbook for local + AWS workflow.
 
 **Done when**
 - Infra scripts run against current directory layout without manual patching.
@@ -53,12 +53,12 @@
 
 ### `api/`
 
-- [ ] Keep a single OpenAPI contract source (`api/openapi.yaml` as default).
-- [ ] Remove contract duplicates (`api/idl/improved_api.yaml` if redundant).
-- [ ] Add contract quality gates:
-  - [ ] OpenAPI lint
-  - [ ] backward-compat check (at least basic diff gate)
-- [ ] Define SDK generation command in one script.
+- [x] Keep a single OpenAPI contract source (`api/openapi.yaml` as default).
+- [x] Remove contract duplicates (`api/idl/improved_api.yaml` if redundant).
+- [x] Add contract quality gates:
+  - [x] OpenAPI lint
+  - [x] backward-compat check (at least basic diff gate)
+- [x] Define SDK generation command in one script.
 
 **Done when**
 - API changes follow one contract-first path.
@@ -66,19 +66,19 @@
 
 ### `services/`
 
-- [ ] Unify service-level conventions:
-  - [ ] error response schema
-  - [ ] health endpoint behavior
-  - [ ] config key naming style
-  - [ ] logging fields
-- [ ] Unify dependency baselines (Spring Boot / plugin versions).
-- [ ] Refactor shopping-cart:
-  - [ ] keep controller thin
-  - [ ] move business logic/state transitions into service layer
-  - [ ] isolate external calls (CCA, RabbitMQ, KV) behind clear interfaces
-- [ ] Add missing tests for credit-card-authorizer and product service.
-- [ ] Decide naming strategy for product service:
-  - [ ] either runtime error injection profile
+- [x] Unify service-level conventions:
+  - [x] error response schema
+  - [x] health endpoint behavior
+  - [x] config key naming style
+  - [x] logging fields
+- [x] Unify dependency baselines (Spring Boot / plugin versions).
+- [x] Refactor shopping-cart:
+  - [x] keep controller thin
+  - [x] move business logic/state transitions into service layer
+  - [x] isolate external calls (CCA, RabbitMQ, KV) behind clear interfaces
+- [x] Add missing tests for credit-card-authorizer and product service.
+- [x] Decide naming strategy for product service:
+  - [x] either runtime error injection profile
   - [ ] or separate bad/good deployment variants with same codebase
 
 **Done when**
@@ -87,13 +87,13 @@
 
 ### `clients/`
 
-- [ ] Classify clients into:
-  - [ ] active tools
-  - [ ] legacy experiment artifacts
-- [ ] Move legacy clients (`client-part1`, `client-part2`, `single-thread-test`) to a clearly marked legacy path or docs archive.
-- [ ] Keep `generated-client` and `load-tester` as maintained modules.
-- [ ] Remove repository noise from experiment outputs (large CSV/PNG artifacts), keep only reproducibility scripts and minimal sample output.
-- [ ] Align default endpoints with current deployed routes.
+- [x] Classify clients into:
+  - [x] active tools
+  - [x] legacy experiment artifacts
+- [x] Move legacy clients (`client-part1`, `client-part2`, `single-thread-test`) to a clearly marked legacy path or docs archive.
+- [x] Keep `generated-client` and `load-tester` as maintained modules.
+- [x] Remove repository noise from experiment outputs (large CSV/PNG artifacts), keep only reproducibility scripts and minimal sample output.
+- [x] Align default endpoints with current deployed routes.
 
 **Done when**
 - `clients/` is readable in under 30 seconds.
@@ -101,11 +101,11 @@
 
 ### `deploy/`
 
-- [ ] Normalize compose strategy:
-  - [ ] one base compose
-  - [ ] mode-specific overlays (leader-follower / leaderless)
-- [ ] Remove duplicate compose entrypoints from service subfolders if they are historical only.
-- [ ] Add `.env.example` and compose usage matrix.
+- [x] Normalize compose strategy:
+  - [x] one base compose
+  - [x] mode-specific overlays (leader-follower / leaderless)
+- [x] Remove duplicate compose entrypoints from service subfolders if they are historical only.
+- [x] Add `.env.example` and compose usage matrix.
 
 **Done when**
 - Local startup has one obvious command path per mode.
@@ -113,11 +113,11 @@
 
 ### `docs/`
 
-- [ ] Split docs into:
-  - [ ] `docs/runbooks/` (current operational docs)
-  - [ ] `docs/archive/` (historical assignment artifacts)
-- [ ] Update outdated paths and old folder names in active docs.
-- [ ] Keep design rationale docs for A2/A3/A4 reuse decisions.
+- [x] Split docs into:
+  - [x] `docs/runbooks/` (current operational docs)
+  - [x] `docs/archive/` (historical assignment artifacts)
+- [x] Update outdated paths and old folder names in active docs.
+- [x] Keep design rationale docs for A2/A3/A4 reuse decisions.
 
 **Done when**
 - Active docs match current filesystem and commands.
@@ -185,8 +185,8 @@ mvn -q -DskipTests package -f services/warehouse-consumer/pom.xml
 
 # Compose config validation
 docker compose -f deploy/docker-compose.yml config
-docker compose -f deploy/docker-compose.leader-follower.yml config
-docker compose -f deploy/docker-compose.leaderless.yml config
+docker compose -f deploy/docker-compose.kv.yml -f deploy/docker-compose.leader-follower.yml config
+docker compose -f deploy/docker-compose.kv.yml -f deploy/docker-compose.leaderless.yml config
 
 # Terraform validation (choose the single active stack path)
 terraform -chdir=infra/terraform validate
@@ -200,4 +200,3 @@ terraform -chdir=infra/terraform validate
 - Migration required:
 - Validation commands:
 - Result:
-

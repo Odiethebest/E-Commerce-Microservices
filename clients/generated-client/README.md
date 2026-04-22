@@ -4,8 +4,6 @@ E-commerce API
 
 - API version: 1.0.0
 
-- Build date: 2026-02-18T15:26:02.884818-08:00[America/Los_Angeles]
-
 - Generator version: 7.19.0
 
 API for managing products, shopping carts, warehouse operations, and credit card processing

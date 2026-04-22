@@ -1,5 +1,6 @@
 package com.example.shoppingcart;
 
+import com.example.shoppingcart.external.OrderPublisher;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -8,10 +9,11 @@ import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.stereotype.Component;
 
 import jakarta.annotation.PostConstruct;
+import java.util.concurrent.TimeUnit;
 import java.util.UUID;
 
 @Component
-public class RabbitMQProducer {
+public class RabbitMQProducer implements OrderPublisher {
 
     private static final Logger log = LoggerFactory.getLogger(RabbitMQProducer.class);
 
@@ -20,7 +22,7 @@ public class RabbitMQProducer {
 
     public RabbitMQProducer(
             RabbitTemplate rabbitTemplate,
-            @Value("${rabbitmq.queue:warehouse_queue}") String queueName) {
+            @Value("${app.rabbitmq.queue:${rabbitmq.queue:warehouse_queue}}") String queueName) {
         this.rabbitTemplate = rabbitTemplate;
         this.queueName = queueName;
     }
@@ -45,6 +47,11 @@ public class RabbitMQProducer {
         });
     }
 
+    @Override
+    public void publish(String message) {
+        sendOrder(message);
+    }
+
     public void sendOrder(String message) {
 
         CorrelationData correlationData =
@@ -56,6 +63,15 @@ public class RabbitMQProducer {
                 message,
                 correlationData
         );
+
+        try {
+            CorrelationData.Confirm confirm = correlationData.getFuture().get(5, TimeUnit.SECONDS);
+            if (!confirm.isAck()) {
+                throw new IllegalStateException("RabbitMQ did not ack message: " + confirm.getReason());
+            }
+        } catch (Exception ex) {
+            throw new IllegalStateException("Failed to publish order message", ex);
+        }
 
         log.info("Sent message to queue '{}': {}", queueName, message);
     }

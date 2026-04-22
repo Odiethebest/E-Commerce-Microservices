@@ -71,6 +71,7 @@ class RabbitMQProducerTest {
             this.routingKey = routingKey;
             this.message = object;
             this.correlationData = correlationData;
+            correlationData.getFuture().complete(new CorrelationData.Confirm(true, null));
         }
     }
 }

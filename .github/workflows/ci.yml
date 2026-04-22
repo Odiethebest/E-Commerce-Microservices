@@ -36,10 +36,21 @@ jobs:
       - name: Docker Compose Config Validation
         run: |
           docker compose -f deploy/docker-compose.yml config
-          docker compose -f deploy/docker-compose.leader-follower.yml config
-          docker compose -f deploy/docker-compose.leaderless.yml config
+          docker compose -f deploy/docker-compose.kv.yml -f deploy/docker-compose.leader-follower.yml config
+          docker compose -f deploy/docker-compose.kv.yml -f deploy/docker-compose.leaderless.yml config
 
       - name: Terraform Init/Validate (Active Stack)
         run: |
           terraform -chdir=infra/terraform init -backend=false
           terraform -chdir=infra/terraform validate
+
+      - name: OpenAPI Lint
+        run: api/scripts/openapi-lint.sh
+
+      - name: OpenAPI Backward Compatibility Gate
+        run: api/scripts/check-openapi-backward-compat.sh
+
+      - name: OpenAPI SDK Drift Gate
+        run: |
+          api/scripts/generate-sdk.sh
+          git diff --exit-code -- clients/generated-client

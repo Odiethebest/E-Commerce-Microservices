@@ -3,8 +3,8 @@ import matplotlib.pyplot as plt
 import os
 from pathlib import Path
 
-RESULTS_DIR = Path(os.environ.get("RESULTS_DIR", "results/yunhong-local"))
-PLOTS_DIR = Path(os.environ.get("PLOTS_DIR", RESULTS_DIR / "plots"))
+RESULTS_DIR = Path(os.environ.get("RESULTS_DIR", "results/sample"))
+PLOTS_DIR = Path(os.environ.get("PLOTS_DIR", "plots"))
 
 # ── Load all CSV files by configuration prefix ───────────────
 configs = {
@@ -22,10 +22,22 @@ for prefix, label in configs.items():
         data[label] = df
         print(f"Loaded {len(df)} rows for {label}")
 
+if not data:
+    fallback_files = sorted(RESULTS_DIR.rglob("*.csv"))
+    for csv_file in fallback_files:
+        label = csv_file.stem.replace("_", " ")
+        data[label] = pd.read_csv(csv_file)
+        print(f"Loaded {len(data[label])} rows for {label}")
+
+if not data:
+    raise SystemExit(f"No CSV files found under {RESULTS_DIR}")
+
 os.makedirs(PLOTS_DIR, exist_ok=True)
 
 # ── Chart 1: Separate Read and Write latency plots per config ─
 for label, df in data.items():
+    if df.empty:
+        continue
     safe = label.replace(' ', '_').replace('=', '')
 
     reads  = df[df['type'] == 'READ']['latency_ms']
@@ -70,6 +82,8 @@ for label, df in data.items():
 
 # ── Chart 2: Time interval between write and read of same key
 for label, df in data.items():
+    if df.empty:
+        continue
     df_sorted = df.sort_values(['key', 'timestamp_ms'])
     intervals = []
 
@@ -97,17 +111,20 @@ for label, df in data.items():
 # ── Chart 3: Stale read count comparison across configurations
 stale_counts = {}
 for label, df in data.items():
+    if df.empty:
+        continue
     reads = df[df['type'] == 'READ']
     stale_counts[label] = reads['stale'].sum()
 
-fig, ax = plt.subplots(figsize=(8, 4))
-ax.bar(stale_counts.keys(), stale_counts.values(), color='orange', edgecolor='white')
-ax.set_title('Stale Read Count by Configuration')
-ax.set_xlabel('Configuration')
-ax.set_ylabel('Stale Read Count')
-plt.tight_layout()
-plt.savefig(PLOTS_DIR / "stale_reads_comparison.png", dpi=150)
-plt.close()
-print(f"Saved {PLOTS_DIR / 'stale_reads_comparison.png'}")
+if stale_counts:
+    fig, ax = plt.subplots(figsize=(8, 4))
+    ax.bar(stale_counts.keys(), stale_counts.values(), color='orange', edgecolor='white')
+    ax.set_title('Stale Read Count by Configuration')
+    ax.set_xlabel('Configuration')
+    ax.set_ylabel('Stale Read Count')
+    plt.tight_layout()
+    plt.savefig(PLOTS_DIR / "stale_reads_comparison.png", dpi=150)
+    plt.close()
+    print(f"Saved {PLOTS_DIR / 'stale_reads_comparison.png'}")
 
 print(f"\nAll plots saved to {PLOTS_DIR}/")

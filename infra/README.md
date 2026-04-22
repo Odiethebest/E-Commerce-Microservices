@@ -17,15 +17,15 @@ From repository root:
 ```bash
 # Validate compose files
 docker compose -f deploy/docker-compose.yml config
-docker compose -f deploy/docker-compose.leader-follower.yml config
-docker compose -f deploy/docker-compose.leaderless.yml config
+docker compose -f deploy/docker-compose.kv.yml -f deploy/docker-compose.leader-follower.yml config
+docker compose -f deploy/docker-compose.kv.yml -f deploy/docker-compose.leaderless.yml config
 
 # Start integrated core stack
-docker compose -f deploy/docker-compose.yml up --build
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env.example up --build
 
 # Optional KV-only modes
-docker compose -f deploy/docker-compose.leader-follower.yml up --build
-docker compose -f deploy/docker-compose.leaderless.yml up --build
+docker compose -f deploy/docker-compose.kv.yml -f deploy/docker-compose.leader-follower.yml --env-file deploy/.env.example up --build
+docker compose -f deploy/docker-compose.kv.yml -f deploy/docker-compose.leaderless.yml --env-file deploy/.env.example up --build
 ```
 
 ## AWS Workflow (Active Stack)

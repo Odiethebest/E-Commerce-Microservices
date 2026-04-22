@@ -1,108 +1,47 @@
 # Credit Card Authorizer Service
 
-Credit Card Authorization Microservice - CS6650 Assignment 3 Module 3
+## Endpoints
 
-## Overview
+- `POST /credit-card-authorizer/authorize`
+- `GET /health`
 
-This service provides credit card authorization validation, accepting credit card numbers and returning authorization results.
+Request body:
 
-## API Endpoint
-
-### POST /credit-card-authorizer/authorize
-
-Authorize credit card payment.
-
-**Request Body:**
 ```json
 {
   "credit_card_number": "1234-5678-9012-3456"
 }
 ```
 
-**Responses:**
+Responses:
 
-- **200 OK** (90% probability) - Authorization successful
-  ```json
-  {
-    "status": "Authorized"
-  }
-  ```
+- `200` with `{"status":"Authorized"}`
+- `402` with unified error payload (`code/message/details/traceId/timestamp`)
+- `400` for invalid format with unified error payload
 
-- **402 Payment Required** (10% probability) - Payment declined
-  ```json
-  {
-    "error": "DECLINED",
-    "message": "Payment declined"
-  }
-  ```
+## Local Run
 
-- **400 Bad Request** - Invalid credit card format
-  ```json
-  {
-    "error": "INVALID_FORMAT",
-    "message": "Invalid credit card format. Expected format: XXXX-XXXX-XXXX-XXXX"
-  }
-  ```
-
-## Running Locally
-
-### Option 1: Using Maven
+From repository root:
 
 ```bash
-cd credit-card-authorizer
-mvn spring-boot:run
-```
-
-### Option 2: Run Packaged JAR
-
-```bash
-mvn clean package
-java -jar target/credit-card-authorizer-1.0.0.jar
-```
-
-### Option 3: Using Docker
-
-```bash
-docker build -t credit-card-authorizer .
-docker run -p 8082:8082 credit-card-authorizer
-```
-
-## Testing
-
-### Test with valid credit card number (run multiple times to see different results)
-
-```bash
-curl -X POST http://localhost:8082/credit-card-authorizer/authorize \
-  -H "Content-Type: application/json" \
-  -d "{\"credit_card_number\": \"1234-5678-9012-3456\"}"
-```
-
-### Test with invalid format (should return 400)
-
-```bash
-curl -X POST http://localhost:8082/credit-card-authorizer/authorize \
-  -H "Content-Type: application/json" \
-  -d "{\"credit_card_number\": \"1234567890123456\"}"
+mvn -q -pl services/credit-card-authorizer -am spring-boot:run
 ```
 
 ## Configuration
 
-Edit `src/main/resources/application.properties`:
-
 ```properties
-# Server port
 server.port=8082
-
-# Authorization approval rate (default 90%)
-creditcard.authorization.approval-rate=0.9
+app.credit-card.approval-rate=0.9
 ```
 
-## Tech Stack
+Environment override:
 
-- Java 17
-- Spring Boot 3.2.5
-- Maven 3.8+
+```bash
+CREDIT_CARD_APPROVAL_RATE=0.9
+```
 
-## Author
+## Test
 
-Runxin Shao - Module 3
+```bash
+mvn -q -pl services/credit-card-authorizer -am test
+```

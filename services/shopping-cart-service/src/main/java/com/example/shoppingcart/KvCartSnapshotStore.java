@@ -1,5 +1,6 @@
 package com.example.shoppingcart;
 
+import com.example.shoppingcart.external.CartSnapshotStore;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,7 +17,7 @@ import java.util.Map;
 import java.util.Optional;
 
 @Component
-public class KvCartSnapshotStore {
+public class KvCartSnapshotStore implements CartSnapshotStore {
 
     private static final Logger log = LoggerFactory.getLogger(KvCartSnapshotStore.class);
 
@@ -26,8 +27,8 @@ public class KvCartSnapshotStore {
     private final ObjectMapper objectMapper;
 
     public KvCartSnapshotStore(
-            @Value("${kv.enabled:false}") boolean enabled,
-            @Value("${kv.base-url:http://localhost:8080}") String baseUrl,
+            @Value("${app.kv.enabled:${kv.enabled:false}}") boolean enabled,
+            @Value("${app.kv.base-url:${kv.base-url:http://localhost:8080}}") String baseUrl,
             ObjectMapper objectMapper) {
         this.enabled = enabled;
         this.baseUrl = baseUrl;
@@ -35,6 +36,7 @@ public class KvCartSnapshotStore {
         this.restTemplate = new RestTemplate();
     }
 
+    @Override
     public void save(Cart cart) {
         if (!enabled) {
             return;
@@ -50,6 +52,7 @@ public class KvCartSnapshotStore {
         }
     }
 
+    @Override
     public Optional<Cart> load(int cartId) {
         if (!enabled) {
             return Optional.empty();

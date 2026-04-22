@@ -1,30 +1,31 @@
 package com.cs6650.product.controller;
 
-import com.cs6650.product.dto.ErrorResponse;
+import com.cs6650.product.api.ApiError;
+import com.cs6650.product.api.HealthResponse;
+import com.cs6650.product.api.RequestTracingFilter;
 import com.cs6650.product.dto.Product;
 import com.cs6650.product.service.ProductService;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.validation.FieldError;
-import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.time.OffsetDateTime;
 import java.util.Random;
 
 @RestController
 public class ProductController {
 
     private static final Logger logger = LoggerFactory.getLogger(ProductController.class);
+    private static final String SERVICE_NAME = "product-service";
     private final ProductService productService;
     private final Random random = new Random();
 
-    @Value("${product.service.error-rate:0.5}")
+    @Value("${app.product.error-rate:${product.service.error-rate:0.5}}")
     private double errorRate;
 
     public ProductController(ProductService productService) {
@@ -44,9 +45,12 @@ public class ProductController {
 
         if (shouldFail) {
             logger.warn("Simulating service unavailable for product: {}", product.getName());
-            ErrorResponse errorResponse = new ErrorResponse(
+            ApiError errorResponse = new ApiError(
                     "SERVICE_UNAVAILABLE",
-                    "Service temporarily unavailable. Please try again later."
+                    "Service temporarily unavailable. Please try again later.",
+                    null,
+                    MDC.get(RequestTracingFilter.TRACE_ID),
+                    OffsetDateTime.now()
             );
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(errorResponse);
         }
@@ -72,9 +76,12 @@ public class ProductController {
                 })
                 .orElseGet(() -> {
                     logger.warn("Product not found: ID={}", productId);
-                    ErrorResponse errorResponse = new ErrorResponse(
+                    ApiError errorResponse = new ApiError(
                             "NOT_FOUND",
-                            "Product with ID " + productId + " not found"
+                            "Product with ID " + productId + " not found",
+                            null,
+                            MDC.get(RequestTracingFilter.TRACE_ID),
+                            OffsetDateTime.now()
                     );
                     return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
                 });
@@ -85,28 +92,8 @@ public class ProductController {
      * Always returns 200 OK (so ALB thinks the instance is healthy)
      */
     @GetMapping("/health")
-    public ResponseEntity<Map<String, Object>> healthCheck() {
-        Map<String, Object> health = new HashMap<>();
-        health.put("status", "UP");
-        health.put("service", "bad-product-service");
-        health.put("totalProducts", productService.getTotalProducts());
-        health.put("errorRate", errorRate);
-
+    public HealthResponse healthCheck() {
         logger.debug("Health check passed");
-        return ResponseEntity.ok(health);
-    }
-
-    /**
-     * Handle validation errors
-     */
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public ErrorResponse handleValidationException(MethodArgumentNotValidException ex) {
-        FieldError fieldError = ex.getBindingResult().getFieldError();
-        String errorMessage = fieldError != null ? fieldError.getDefaultMessage()
-                : "Invalid request format";
-
-        logger.error("Validation error: {}", errorMessage);
-        return new ErrorResponse("INVALID_REQUEST", errorMessage);
+        return new HealthResponse("UP", SERVICE_NAME, OffsetDateTime.now());
     }
 }

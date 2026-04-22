@@ -40,7 +40,7 @@ import io.swagger.client.ApiClient;
   Product.JSON_PROPERTY_WEIGHT,
   Product.JSON_PROPERTY_SOME_OTHER_ID
 })
-@javax.annotation.Generated(value = "org.openapitools.codegen.languages.JavaClientCodegen", date = "2026-02-18T15:26:02.884818-08:00[America/Los_Angeles]", comments = "Generator version: 7.19.0")
+@javax.annotation.Generated(value = "org.openapitools.codegen.languages.JavaClientCodegen", comments = "Generator version: 7.19.0")
 public class Product {
   public static final String JSON_PROPERTY_PRODUCT_ID = "product_id";
   @javax.annotation.Nonnull

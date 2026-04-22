@@ -1,6 +1,5 @@
 .github/workflows/maven.yml
 .gitignore
-.openapi-generator-ignore
 .travis.yml
 README.md
 api/openapi.yaml
@@ -51,15 +50,3 @@ src/main/java/io/swagger/client/model/CreateShoppingCartRequest.java
 src/main/java/io/swagger/client/model/Error.java
 src/main/java/io/swagger/client/model/ProcessPaymentRequest.java
 src/main/java/io/swagger/client/model/Product.java
-src/test/java/io/swagger/client/api/PaymentsApiTest.java
-src/test/java/io/swagger/client/api/ProductApiTest.java
-src/test/java/io/swagger/client/api/ShoppingCartApiTest.java
-src/test/java/io/swagger/client/model/AddItemsToCartRequestTest.java
-src/test/java/io/swagger/client/model/CheckoutCart200ResponseTest.java
-src/test/java/io/swagger/client/model/CheckoutCartRequestTest.java
-src/test/java/io/swagger/client/model/CreateProduct201ResponseTest.java
-src/test/java/io/swagger/client/model/CreateShoppingCart201ResponseTest.java
-src/test/java/io/swagger/client/model/CreateShoppingCartRequestTest.java
-src/test/java/io/swagger/client/model/ErrorTest.java
-src/test/java/io/swagger/client/model/ProcessPaymentRequestTest.java
-src/test/java/io/swagger/client/model/ProductTest.java

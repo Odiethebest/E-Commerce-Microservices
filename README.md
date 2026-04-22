@@ -101,8 +101,8 @@ CI is required to run these gates on every change:
 2. Unit tests (`mvn -q test`)
 3. Docker Compose config validation
    - `docker compose -f deploy/docker-compose.yml config`
-   - `docker compose -f deploy/docker-compose.leader-follower.yml config`
-   - `docker compose -f deploy/docker-compose.leaderless.yml config`
+   - `docker compose -f deploy/docker-compose.kv.yml -f deploy/docker-compose.leader-follower.yml config`
+   - `docker compose -f deploy/docker-compose.kv.yml -f deploy/docker-compose.leaderless.yml config`
 4. Terraform validation (single active stack)
    - `terraform -chdir=infra/terraform init -backend=false`
    - `terraform -chdir=infra/terraform validate`
@@ -153,14 +153,14 @@ mvn -q -DskipTests package
 ### Run full local stack
 
 ```bash
-docker compose -f deploy/docker-compose.yml up --build
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env.example up --build
 ```
 
 KV-only cluster variants:
 
 ```bash
-docker compose -f deploy/docker-compose.leader-follower.yml up --build
-docker compose -f deploy/docker-compose.leaderless.yml up --build
+docker compose -f deploy/docker-compose.kv.yml -f deploy/docker-compose.leader-follower.yml --env-file deploy/.env.example up --build
+docker compose -f deploy/docker-compose.kv.yml -f deploy/docker-compose.leaderless.yml --env-file deploy/.env.example up --build
 ```
 
 ---
@@ -189,8 +189,10 @@ mvn -q -pl services/shopping-cart-service -am test
 
 ## Documentation
 
-- Active docs: `docs/`
-- Historical markdowns moved from root: `docs/archive/`
+- Operational docs: `docs/runbooks/`
+- Deploy compose usage matrix: `deploy/README.md`
+- API contract-first workflow: `api/README.md`
+- Historical docs (non-authoritative): `docs/archive/`
 
 ---
 

@@ -1,0 +1,5 @@
+plots/
+results/*
+!results/README.md
+!results/sample/
+!results/sample/*.csv

@@ -2,6 +2,7 @@ package com.example.shoppingcart;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class Cart {
 
@@ -10,13 +11,13 @@ public class Cart {
     private Map<Integer, Integer> items;
 
     public Cart() {
-        this.items = new HashMap<>();
+        this.items = new ConcurrentHashMap<>();
     }
 
     public Cart(Integer cartId, Integer customerId) {
         this.cartId = cartId;
         this.customerId = customerId;
-        this.items = new HashMap<>();
+        this.items = new ConcurrentHashMap<>();
     }
 
     public Integer getCartId() {
@@ -40,10 +41,10 @@ public class Cart {
     }
 
     public void setItems(Map<Integer, Integer> items) {
-        this.items = items;
+        this.items = new ConcurrentHashMap<>(items != null ? items : new HashMap<>());
     }
 
     public void addItem(Integer productId, int quantity) {
-        items.put(productId, items.getOrDefault(productId, 0) + quantity);
+        items.merge(productId, quantity, Integer::sum);
     }
 }
