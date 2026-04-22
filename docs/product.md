@@ -74,17 +74,24 @@ The repository is considered product ready when:
 - Infrastructure and runtime validation are reproducible by command.
 - New features can be added without structural cleanup work.
 
-## 9. Repository Lineage and References
+## 9. Repository Lineage and Acknowledgements
 
-This repository consolidates lessons from earlier engineering stages and turns them into a maintainable product foundation.
+| Area | Reference | Why It Matters |
+|---|---|---|
+| Project Lineage | [Assignment 2][a2], [Assignment 3][a3], [Assignment 4][a4] | These repositories represent the technical path that led to this consolidated product foundation. |
+| Course Foundation | [CS6650][cs6650] | The course provided the conceptual and practical framework for building reliable distributed systems. |
+| Faculty Guidance | [Prof. Mishra][prof-linkedin], Khoury College of Computer Sciences, Northeastern University Silicon Valley | Instruction and mentorship shaped both engineering rigor and systems thinking throughout this work. |
+| Core Team | [Runxin Shao][runxin-linkedin], [Yunhong Huang][yunhong-linkedin], [Qingyu Cheng][qingyu-linkedin] | Their collaboration and sustained effort were essential to the evolution of the original system implementations. |
 
-Assignment 2  
-https://github.khoury.northeastern.edu/odieyangkhoury/cs6650-assignment2
+This codebase is not a temporary integration snapshot. It is a deliberate long term consolidation of architecture, reliability practices, and operational standards.
 
-Assignment 3  
-https://github.khoury.northeastern.edu/odieyangkhoury/cs6650-assignment3
+I would like to sincerely thank Prof. Mishra and my teammates for their hard work and dedication. Distributed systems is an essential discipline for modern software engineering, and this learning journey has been deeply meaningful to me. I truly appreciate this experience and hope it will continue to support my long term professional growth.
 
-Assignment 4  
-https://github.khoury.northeastern.edu/odieyangkhoury/cs6650-assignment4
-
-The current codebase is a deliberate consolidation for long term development, not a temporary integration snapshot.
+[a2]: https://github.khoury.northeastern.edu/odieyangkhoury/cs6650-assignment2
+[a3]: https://github.khoury.northeastern.edu/odieyangkhoury/cs6650-assignment3
+[a4]: https://github.khoury.northeastern.edu/odieyangkhoury/cs6650-assignment4
+[cs6650]: https://bnrordsp.neu.edu/ssb-prod/bwckctlg.p_disp_course_detail?cat_term_in=202610&subj_code_in=CS&crse_numb_in=6650
+[prof-linkedin]: https://www.linkedin.com/in/aditya-mishra-2789742/
+[runxin-linkedin]: https://www.linkedin.com/in/runxin-shao-851298306/
+[yunhong-linkedin]: https://www.linkedin.com/in/yunhonghuang/
+[qingyu-linkedin]: https://www.linkedin.com/in/qingyu-cheng-161062317/
