@@ -18,14 +18,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class ShoppingCartServiceTest {
 
     private InMemorySnapshotStore snapshotStore;
-    private PaymentAuthorizer paymentAuthorizer;
+    private RecordingAuthorizer paymentAuthorizer;
     private RecordingPublisher publisher;
     private ShoppingCartService service;
 
     @BeforeEach
     void setUp() {
         snapshotStore = new InMemorySnapshotStore();
-        paymentAuthorizer = card -> PaymentAuthorizer.Result.APPROVED;
+        paymentAuthorizer = new RecordingAuthorizer(PaymentAuthorizer.Result.APPROVED);
         publisher = new RecordingPublisher();
         service = new ShoppingCartService(paymentAuthorizer, publisher, snapshotStore, new ObjectMapper());
     }
@@ -42,7 +42,7 @@ class ShoppingCartServiceTest {
 
     @Test
     void checkoutReturns402ForDeclinedPayment() {
-        paymentAuthorizer = card -> PaymentAuthorizer.Result.DECLINED;
+        paymentAuthorizer = new RecordingAuthorizer(PaymentAuthorizer.Result.DECLINED);
         service = new ShoppingCartService(paymentAuthorizer, publisher, snapshotStore, new ObjectMapper());
         int cartId = service.createCart(1001);
         service.addItem(cartId, 10, 2);
@@ -62,12 +62,52 @@ class ShoppingCartServiceTest {
         assertEquals("INVALID_STATE", ex.getCode());
     }
 
+    @Test
+    void checkoutIsIdempotentForSameCart() {
+        int cartId = service.createCart(1001);
+        service.addItem(cartId, 10, 2);
+
+        int firstOrderId = service.checkout(cartId, "1234-5678-9012-3456");
+        int secondOrderId = service.checkout(cartId, "1234-5678-9012-3456");
+
+        assertEquals(firstOrderId, secondOrderId);
+        assertEquals(1, publisher.publishCount);
+        assertEquals(1, paymentAuthorizer.callCount);
+    }
+
+    @Test
+    void addItemFailsAfterCheckoutCompleted() {
+        int cartId = service.createCart(1001);
+        service.addItem(cartId, 10, 2);
+        service.checkout(cartId, "1234-5678-9012-3456");
+
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> service.addItem(cartId, 11, 1));
+        assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+        assertEquals("INVALID_STATE", ex.getCode());
+    }
+
     private static class RecordingPublisher implements OrderPublisher {
         int publishCount;
 
         @Override
         public void publish(String message) {
             publishCount++;
+        }
+    }
+
+    private static class RecordingAuthorizer implements PaymentAuthorizer {
+        private final Result result;
+        int callCount;
+
+        private RecordingAuthorizer(Result result) {
+            this.result = result;
+        }
+
+        @Override
+        public Result authorize(String creditCardNumber) {
+            callCount++;
+            return result;
         }
     }
 

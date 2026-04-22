@@ -27,6 +27,8 @@ public class ShoppingCartService {
     private final ObjectMapper objectMapper;
     private final AtomicInteger cartIdGenerator = new AtomicInteger(0);
     private final AtomicInteger orderIdGenerator = new AtomicInteger(0);
+    private final Map<Integer, Integer> completedCheckouts = new ConcurrentHashMap<>();
+    private final Map<Integer, Object> checkoutLocks = new ConcurrentHashMap<>();
 
     public ShoppingCartService(PaymentAuthorizer paymentAuthorizer,
                                OrderPublisher orderPublisher,
@@ -53,6 +55,9 @@ public class ShoppingCartService {
         Cart cart = findCart(cartId);
         if (cart == null) {
             throw new ServiceException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Cart not found");
+        }
+        if (completedCheckouts.containsKey(cartId)) {
+            throw new ServiceException(HttpStatus.CONFLICT, "INVALID_STATE", "Cart already checked out");
         }
         if (productId == null || productId < 1 || quantity == null || quantity < 1) {
             throw new ServiceException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "product_id and quantity must be >= 1");
@@ -81,34 +86,50 @@ public class ShoppingCartService {
             throw new ServiceException(HttpStatus.BAD_REQUEST, "INVALID_STATE", "Cart is empty");
         }
 
-        PaymentAuthorizer.Result result = paymentAuthorizer.authorize(creditCardNumber);
-        if (result == PaymentAuthorizer.Result.INVALID_FORMAT) {
-            throw new ServiceException(HttpStatus.BAD_REQUEST, "INVALID_FORMAT", "Invalid credit card format");
-        }
-        if (result == PaymentAuthorizer.Result.DECLINED) {
-            throw new ServiceException(HttpStatus.PAYMENT_REQUIRED, "DECLINED", "Payment declined");
+        Integer existingOrderId = completedCheckouts.get(cartId);
+        if (existingOrderId != null) {
+            return existingOrderId;
         }
 
-        try {
-            int orderId = orderIdGenerator.incrementAndGet();
-            Map<String, Object> order = new HashMap<>();
-            order.put("order_id", String.valueOf(orderId));
+        Object checkoutLock = checkoutLocks.computeIfAbsent(cartId, ignored -> new Object());
+        synchronized (checkoutLock) {
+            try {
+                existingOrderId = completedCheckouts.get(cartId);
+                if (existingOrderId != null) {
+                    return existingOrderId;
+                }
 
-            List<Map<String, Object>> items = new ArrayList<>();
-            for (Map.Entry<Integer, Integer> entry : cart.getItems().entrySet()) {
-                Map<String, Object> item = new HashMap<>();
-                item.put("product_id", entry.getKey());
-                item.put("quantity", entry.getValue());
-                items.add(item);
+                PaymentAuthorizer.Result result = paymentAuthorizer.authorize(creditCardNumber);
+                if (result == PaymentAuthorizer.Result.INVALID_FORMAT) {
+                    throw new ServiceException(HttpStatus.BAD_REQUEST, "INVALID_FORMAT", "Invalid credit card format");
+                }
+                if (result == PaymentAuthorizer.Result.DECLINED) {
+                    throw new ServiceException(HttpStatus.PAYMENT_REQUIRED, "DECLINED", "Payment declined");
+                }
+
+                int orderId = orderIdGenerator.incrementAndGet();
+                Map<String, Object> order = new HashMap<>();
+                order.put("order_id", String.valueOf(orderId));
+
+                List<Map<String, Object>> items = new ArrayList<>();
+                for (Map.Entry<Integer, Integer> entry : cart.getItems().entrySet()) {
+                    Map<String, Object> item = new HashMap<>();
+                    item.put("product_id", entry.getKey());
+                    item.put("quantity", entry.getValue());
+                    items.add(item);
+                }
+                order.put("items", items);
+
+                orderPublisher.publish(objectMapper.writeValueAsString(order));
+                completedCheckouts.put(cartId, orderId);
+                return orderId;
+            } catch (ServiceException ex) {
+                throw ex;
+            } catch (Exception ex) {
+                throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR, "ORDER_PROCESSING_FAILED", "Failed to process order");
+            } finally {
+                checkoutLocks.remove(cartId, checkoutLock);
             }
-            order.put("items", items);
-
-            orderPublisher.publish(objectMapper.writeValueAsString(order));
-            return orderId;
-        } catch (ServiceException ex) {
-            throw ex;
-        } catch (Exception ex) {
-            throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR, "ORDER_PROCESSING_FAILED", "Failed to process order");
         }
     }
 

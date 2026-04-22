@@ -17,6 +17,12 @@
   - `OrderPublisher`
   - `CartSnapshotStore`
 
+## Checkout Idempotency
+
+- Repeated `POST /shopping-carts/{cartId}/checkout` on the same already-successful cart returns the same `orderId`.
+- Order publish is executed once per cart checkout.
+- Adding new items after checkout returns `409 INVALID_STATE`.
+
 ## Configuration
 
 ```properties
