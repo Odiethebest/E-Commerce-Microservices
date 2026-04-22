@@ -35,4 +35,19 @@ else
 fi
 
 cp "${SPEC_PATH}" "${OUT_DIR}/api/openapi.yaml"
+
+# Keep the generated SDK Maven-only in this repository.
+rm -rf \
+  "${OUT_DIR}/.github" \
+  "${OUT_DIR}/.travis.yml" \
+  "${OUT_DIR}/build.gradle" \
+  "${OUT_DIR}/build.sbt" \
+  "${OUT_DIR}/settings.gradle" \
+  "${OUT_DIR}/gradle.properties" \
+  "${OUT_DIR}/gradle" \
+  "${OUT_DIR}/gradlew" \
+  "${OUT_DIR}/gradlew.bat" \
+  "${OUT_DIR}/git_push.sh" \
+  "${OUT_DIR}/.openapi-generator/FILES"
+
 echo "SDK generation complete: ${OUT_DIR}"
