@@ -99,11 +99,17 @@ CI is required to run these gates on every change:
 
 1. Maven build (`mvn -q -DskipTests package`)
 2. Unit tests (`mvn -q test`)
-3. Docker Compose config validation
+3. Static lint checks
+   - Java lint (`scripts/lint-java.sh`)
+   - Shell lint (`scripts/lint-shell.sh`)
+   - Terraform fmt check (`scripts/lint-terraform.sh`)
+4. Docker Compose config validation
    - `docker compose -f deploy/docker-compose.yml config`
    - `docker compose -f deploy/docker-compose.kv.yml -f deploy/docker-compose.leader-follower.yml config`
    - `docker compose -f deploy/docker-compose.kv.yml -f deploy/docker-compose.leaderless.yml config`
-4. Terraform validation (single active stack)
+5. Compose smoke integration test
+   - `tests/integration/run-compose-integration.sh`
+6. Terraform validation (single active stack)
    - `terraform -chdir=infra/terraform init -backend=false`
    - `terraform -chdir=infra/terraform validate`
 

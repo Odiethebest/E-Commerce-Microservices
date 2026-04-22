@@ -13,6 +13,14 @@ mvn -q -DskipTests package
 mvn -q test
 ```
 
+## Static Lint Checks
+
+```bash
+scripts/lint-java.sh
+scripts/lint-shell.sh
+scripts/lint-terraform.sh
+```
+
 ## API Contract Workflow
 
 ```bash

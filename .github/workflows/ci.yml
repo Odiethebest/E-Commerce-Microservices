@@ -33,11 +33,23 @@ jobs:
       - name: Unit Tests (All Maintained Modules)
         run: mvn -q test
 
+      - name: Java Static Lint
+        run: scripts/lint-java.sh
+
+      - name: Shell Static Lint
+        run: scripts/lint-shell.sh
+
+      - name: Terraform Format Check
+        run: scripts/lint-terraform.sh
+
       - name: Docker Compose Config Validation
         run: |
           docker compose -f deploy/docker-compose.yml config
           docker compose -f deploy/docker-compose.kv.yml -f deploy/docker-compose.leader-follower.yml config
           docker compose -f deploy/docker-compose.kv.yml -f deploy/docker-compose.leaderless.yml config
+
+      - name: Compose Smoke Integration Test
+        run: tests/integration/run-compose-integration.sh
 
       - name: Terraform Init/Validate (Active Stack)
         run: |
