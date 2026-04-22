@@ -14,11 +14,15 @@
 ## Table of Contents
 
 - [Overview](#overview)
+- [Canonical Architecture Statement](#canonical-architecture-statement)
 - [Architecture](#architecture)
+- [Build Entrypoint Policy](#build-entrypoint-policy)
+- [CI Minimum Gates](#ci-minimum-gates)
 - [Repository Layout](#repository-layout)
 - [Services](#services)
 - [Getting Started](#getting-started)
 - [Testing](#testing)
+- [Infrastructure](#infrastructure)
 - [Documentation](#documentation)
 - [License](#license)
 
@@ -32,11 +36,23 @@ This repository combines multiple assignment stages into one engineering workspa
 - **Client/tooling reuse (A2)**: generated OpenAPI Java client and load-test client patterns.
 - **Distributed storage reuse (A4)**: replicated key-value node and load tester, now usable as optional cart snapshot storage.
 
-The current integration direction is:
+## Canonical Architecture Statement
 
-1. Use A2 generated client as the shared API SDK.
-2. Keep A3 services as the primary e-commerce workflow.
-3. Reuse A4 KV service where distributed state is needed.
+The repository has one canonical architecture boundary:
+
+- **Core (maintained, production-path for this repo)**:
+  - `api/openapi.yaml` contract + `clients/generated-client` SDK
+  - `services/shopping-cart-service`
+  - `services/credit-card-authorizer`
+  - `services/bad-product-service` (used as both good/bad runtime profile via `PRODUCT_SERVICE_ERROR_RATE`)
+  - `services/warehouse-consumer`
+  - `deploy/docker-compose.yml` local integrated runtime
+- **Optional (maintained, non-core integration path)**:
+  - `services/kv-node`
+  - `clients/load-tester`
+  - KV snapshot integration from shopping cart via `KV_ENABLED`
+- **Archived (non-authoritative)**:
+  - Historical Terraform/ECS stack moved to `infra/archive/terraform-ecs-a3`
 
 ---
 
@@ -59,6 +75,39 @@ RabbitMQ ───────────────▶ Warehouse Consumer
 
 Product Service (good/bad instances) is deployed independently and routed by compose/ALB setup.
 ```
+
+---
+
+## Build Entrypoint Policy
+
+This repo has one standard build entrypoint:
+
+- **Root build is authoritative for maintained modules**:
+  - `mvn -q -DskipTests package`
+- **Root test is authoritative for maintained module unit tests**:
+  - `mvn -q test`
+- **Module build is allowed only for focused local iteration**:
+  - Example: `mvn -q -pl services/shopping-cart-service -am test`
+
+Maintained modules are declared in root [pom.xml](pom.xml).
+
+---
+
+## CI Minimum Gates
+
+CI is required to run these gates on every change:
+
+1. Maven build (`mvn -q -DskipTests package`)
+2. Unit tests (`mvn -q test`)
+3. Docker Compose config validation
+   - `docker compose -f deploy/docker-compose.yml config`
+   - `docker compose -f deploy/docker-compose.leader-follower.yml config`
+   - `docker compose -f deploy/docker-compose.leaderless.yml config`
+4. Terraform validation (single active stack)
+   - `terraform -chdir=infra/terraform init -backend=false`
+   - `terraform -chdir=infra/terraform validate`
+
+Workflow file: `.github/workflows/ci.yml`.
 
 ---
 
@@ -98,9 +147,7 @@ Core local ports (default):
 ### Build shared SDK and services
 
 ```bash
-mvn -f clients/generated-client/pom.xml -DskipTests install
-mvn -f services/shopping-cart-service/pom.xml -DskipTests package
-mvn -f services/kv-node/pom.xml -DskipTests package
+mvn -q -DskipTests package
 ```
 
 ### Run full local stack
@@ -121,12 +168,22 @@ docker compose -f deploy/docker-compose.leaderless.yml up --build
 ## Testing
 
 ```bash
-mvn -f services/shopping-cart-service/pom.xml test
-mvn -f services/credit-card-authorizer/pom.xml test
-mvn -f services/warehouse-consumer/pom.xml test
+mvn -q test
 ```
 
-Note: Some historical modules may have environment/JDK-specific test behavior; prefer module-level runs.
+For focused work on one module:
+
+```bash
+mvn -q -pl services/shopping-cart-service -am test
+```
+
+---
+
+## Infrastructure
+
+- Active Terraform source-of-truth: `infra/terraform`
+- Archived Terraform stack: `infra/archive/terraform-ecs-a3`
+- Infra runbook: `infra/README.md`
 
 ---
 

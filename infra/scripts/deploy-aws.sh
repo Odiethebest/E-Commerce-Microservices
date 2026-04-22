@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-TF_DIR="${ROOT_DIR}/terraform"
-SSH_KEY="${SSH_KEY:-${ROOT_DIR}/cs6650-a4-key.pem}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+INFRA_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+REPO_ROOT="$(cd "${INFRA_DIR}/.." && pwd)"
+TF_DIR="${TF_DIR:-${INFRA_DIR}/terraform}"
+SSH_KEY="${SSH_KEY:-${INFRA_DIR}/cs6650-a4-key.pem}"
 SSH_USER="${SSH_USER:-ec2-user}"
 APP_DIR="${APP_DIR:-/opt/cs6650-a4}"
 MODE="${MODE:-leader-follower}"
@@ -49,11 +51,20 @@ if [[ "${#PUBLIC_IPS[@]}" -ne 5 || "${#PRIVATE_IPS[@]}" -ne 5 ]]; then
   exit 1
 fi
 
-KV_JAR="${ROOT_DIR}/kv-node/target/kv-node-1.0-SNAPSHOT.jar"
-LOAD_TESTER_JAR="${ROOT_DIR}/load-tester/target/load-tester-1.0-SNAPSHOT.jar"
+KV_JAR="${REPO_ROOT}/services/kv-node/target/kv-node-1.0-SNAPSHOT.jar"
+LOAD_TESTER_JAR="${REPO_ROOT}/clients/load-tester/target/load-tester-1.0-SNAPSHOT.jar"
 
-echo "Building jars..."
-mvn -q -DskipTests package
+echo "Building KV node and load tester jars..."
+mvn -q -f "${REPO_ROOT}/pom.xml" -pl services/kv-node,clients/load-tester -am -DskipTests package
+
+if [[ ! -f "${KV_JAR}" ]]; then
+  echo "KV jar not found after build: ${KV_JAR}" >&2
+  exit 1
+fi
+if [[ ! -f "${LOAD_TESTER_JAR}" ]]; then
+  echo "Load tester jar not found after build: ${LOAD_TESTER_JAR}" >&2
+  exit 1
+fi
 
 ssh_opts=(
   -i "${SSH_KEY}"
@@ -145,6 +156,7 @@ deploy_load_tester() {
   local public_ip="${LOAD_TESTER_PUBLIC_IP}"
   local leader_write_target
   local leader_read_targets
+  local private_csv
   leader_write_target="$(private_url "${PRIVATE_IPS[0]}")"
 
   local private_targets=()
@@ -152,6 +164,7 @@ deploy_load_tester() {
     private_targets+=("$(private_url "${private_ip}")")
   done
   leader_read_targets="$(join_by_comma "${private_targets[@]}")"
+  private_csv="$(join_by_comma "${PRIVATE_IPS[@]}")"
 
   echo "Deploying load tester to ${public_ip}..."
   install_java "${public_ip}"
@@ -202,6 +215,16 @@ java -jar "${APP_DIR}/load-tester.jar" \
   --key-space "\${KEY_SPACE}" \
   \${QUIET_FLAG}
 EOF
+
+  ssh "${ssh_opts[@]}" "${SSH_USER}@${public_ip}" "cat > '${APP_DIR}/cluster.env'" <<EOF
+KV_PRIVATE_CSV=${private_csv}
+LEADERLESS_ALB_URL=${LEADERLESS_ALB_URL}
+SSH_USER=${SSH_USER}
+APP_DIR=${APP_DIR}
+EOF
+
+  copy_file "${SCRIPT_DIR}/remote-runner.sh" "${public_ip}" "${APP_DIR}/remote-runner.sh"
+  ssh "${ssh_opts[@]}" "${SSH_USER}@${public_ip}" "chmod +x '${APP_DIR}/remote-runner.sh'"
 }
 
 for index in 0 1 2 3 4; do

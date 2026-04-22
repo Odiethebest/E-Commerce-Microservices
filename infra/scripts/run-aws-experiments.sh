@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SSH_KEY="${SSH_KEY:-${ROOT_DIR}/cs6650-a4-key.pem}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+INFRA_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+REPO_ROOT="$(cd "${INFRA_DIR}/.." && pwd)"
+TF_DIR="${TF_DIR:-${INFRA_DIR}/terraform}"
+SSH_KEY="${SSH_KEY:-${INFRA_DIR}/cs6650-a4-key.pem}"
 SSH_USER="${SSH_USER:-ec2-user}"
 APP_DIR="${APP_DIR:-/opt/cs6650-a4}"
-RESULTS_DIR="${RESULTS_DIR:-${ROOT_DIR}/load-tester/results/aws-final}"
+RESULTS_DIR="${RESULTS_DIR:-${REPO_ROOT}/clients/load-tester/results/aws-final}"
 CONFIGS="${CONFIGS:-w5r1 w3r3 w1r5 leaderless}"
 RATIOS="${RATIOS:-0.01 0.10 0.50 0.90}"
 THREADS="${THREADS:-32}"
@@ -19,8 +22,13 @@ for command in terraform jq ssh scp; do
   fi
 done
 
+if [[ ! -f "${SSH_KEY}" ]]; then
+  echo "SSH key not found: ${SSH_KEY}" >&2
+  exit 1
+fi
+
 chmod 400 "${SSH_KEY}"
-LOAD_TESTER_PUBLIC_IP="$(terraform -chdir="${ROOT_DIR}/terraform" output -raw load_tester_public_ip)"
+LOAD_TESTER_PUBLIC_IP="$(terraform -chdir="${TF_DIR}" output -raw load_tester_public_ip)"
 
 ratio_label() {
   case "$1" in
@@ -38,16 +46,16 @@ ratio_label() {
 deploy_config() {
   case "$1" in
     w5r1)
-      MODE=leader-follower WRITE_QUORUM_SIZE=5 READ_QUORUM_SIZE=1 "${ROOT_DIR}/scripts/deploy-aws.sh"
+      MODE=leader-follower WRITE_QUORUM_SIZE=5 READ_QUORUM_SIZE=1 TF_DIR="${TF_DIR}" "${SCRIPT_DIR}/deploy-aws.sh"
       ;;
     w3r3)
-      MODE=leader-follower WRITE_QUORUM_SIZE=3 READ_QUORUM_SIZE=3 "${ROOT_DIR}/scripts/deploy-aws.sh"
+      MODE=leader-follower WRITE_QUORUM_SIZE=3 READ_QUORUM_SIZE=3 TF_DIR="${TF_DIR}" "${SCRIPT_DIR}/deploy-aws.sh"
       ;;
     w1r5)
-      MODE=leader-follower WRITE_QUORUM_SIZE=1 READ_QUORUM_SIZE=5 "${ROOT_DIR}/scripts/deploy-aws.sh"
+      MODE=leader-follower WRITE_QUORUM_SIZE=1 READ_QUORUM_SIZE=5 TF_DIR="${TF_DIR}" "${SCRIPT_DIR}/deploy-aws.sh"
       ;;
     leaderless)
-      MODE=leaderless "${ROOT_DIR}/scripts/deploy-aws.sh"
+      MODE=leaderless TF_DIR="${TF_DIR}" "${SCRIPT_DIR}/deploy-aws.sh"
       ;;
     *)
       echo "Unsupported config: $1" >&2

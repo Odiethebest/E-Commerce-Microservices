@@ -1,5 +1,8 @@
 # Experiment Runner — Design and Usage
 
+> Note: Canonical infra workflow is documented in `infra/README.md`.  
+> This file is detailed design/reference material for the experiment scripts.
+
 This document explains the 600-second AWS experiment matrix: what it measures,
 how the scripts are structured, and how to run or resume it.
 

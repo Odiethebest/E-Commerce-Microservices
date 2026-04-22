@@ -10,6 +10,11 @@
   <name>CS6650</name>
 
   <modules>
+    <module>clients/generated-client</module>
+    <module>services/shopping-cart-service</module>
+    <module>services/credit-card-authorizer</module>
+    <module>services/bad-product-service</module>
+    <module>services/warehouse-consumer</module>
     <module>services/kv-node</module>
     <module>clients/load-tester</module>
   </modules>
@@ -48,6 +53,9 @@
         <plugin>
           <artifactId>maven-surefire-plugin</artifactId>
           <version>${maven.surefire.plugin.version}</version>
+          <configuration>
+            <argLine>-Dnet.bytebuddy.experimental=true</argLine>
+          </configuration>
         </plugin>
       </plugins>
     </pluginManagement>
