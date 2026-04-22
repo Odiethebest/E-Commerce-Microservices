@@ -6,7 +6,6 @@ This document defines the single authoritative infrastructure path for this repo
 
 - Active Terraform stack: `infra/terraform`
 - Active ops scripts: `infra/scripts/*.sh`
-- Archived (non-authoritative) stack: `infra/archive/terraform-ecs-a3`
 
 Any new infrastructure change must be applied to `infra/terraform` only.
 
@@ -46,6 +45,11 @@ cp -n infra/terraform/terraform.tfvars.example infra/terraform/terraform.tfvars
 terraform -chdir=infra/terraform init -backend=false
 terraform -chdir=infra/terraform validate
 ```
+
+Security baseline:
+
+- Set `allowed_cidr_block` to a narrow trusted CIDR (prefer `/32` for your current public IP).
+- Do not keep `0.0.0.0/0` for SSH/HTTP access outside temporary debugging.
 
 After `apply`, run a minimal readiness check:
 
