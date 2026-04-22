@@ -129,25 +129,25 @@
 
 ### Cross-cutting reliability
 
-- [ ] Add resilience patterns where needed:
-  - [ ] external call timeout settings
-  - [ ] retry policy boundaries
-  - [ ] failure mapping consistency
-- [ ] Add idempotency strategy for checkout/order publish path.
-- [ ] Verify RabbitMQ publish/consume guarantees in tests.
-- [ ] Verify KV integration fallback behavior when KV is disabled/unavailable.
+- [x] Add resilience patterns where needed:
+  - [x] external call timeout settings
+  - [x] retry policy boundaries
+  - [x] failure mapping consistency
+- [x] Add idempotency strategy for checkout/order publish path.
+- [x] Verify RabbitMQ publish/consume guarantees in tests.
+- [x] Verify KV integration fallback behavior when KV is disabled/unavailable.
 
 **Done when**
 - Main business flow failure modes are deterministic and documented.
 
 ### Testing and quality
 
-- [ ] Add minimal integration test suite:
-  - [ ] shopping-cart -> CCA
-  - [ ] shopping-cart -> RabbitMQ -> warehouse-consumer
-  - [ ] optional KV snapshot path
-- [ ] Add smoke tests for compose modes.
-- [ ] Add static checks (format/lint) for Java, shell, and Terraform.
+- [x] Add minimal integration test suite:
+  - [x] shopping-cart -> CCA
+  - [x] shopping-cart -> RabbitMQ -> warehouse-consumer
+  - [x] optional KV snapshot path
+- [x] Add smoke tests for compose modes.
+- [x] Add static checks (format/lint) for Java, shell, and Terraform.
 
 **Done when**
 - Regression risk is controlled by automated checks, not memory.
