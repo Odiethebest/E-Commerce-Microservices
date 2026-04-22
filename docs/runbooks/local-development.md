@@ -54,3 +54,9 @@ docker compose -f deploy/docker-compose.kv.yml -f deploy/docker-compose.leaderle
 ```bash
 tests/integration/run-compose-integration.sh
 ```
+
+## Compose Mode Smoke Tests
+
+```bash
+tests/smoke/run-compose-modes.sh
+```

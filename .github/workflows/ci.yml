@@ -48,6 +48,9 @@ jobs:
           docker compose -f deploy/docker-compose.kv.yml -f deploy/docker-compose.leader-follower.yml config
           docker compose -f deploy/docker-compose.kv.yml -f deploy/docker-compose.leaderless.yml config
 
+      - name: Compose Mode Smoke Tests (KV)
+        run: tests/smoke/run-compose-modes.sh
+
       - name: Compose Smoke Integration Test
         run: tests/integration/run-compose-integration.sh
 

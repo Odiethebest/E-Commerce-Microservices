@@ -107,9 +107,11 @@ CI is required to run these gates on every change:
    - `docker compose -f deploy/docker-compose.yml config`
    - `docker compose -f deploy/docker-compose.kv.yml -f deploy/docker-compose.leader-follower.yml config`
    - `docker compose -f deploy/docker-compose.kv.yml -f deploy/docker-compose.leaderless.yml config`
-5. Compose smoke integration test
+5. Compose mode smoke tests (KV)
+   - `tests/smoke/run-compose-modes.sh`
+6. Compose smoke integration test
    - `tests/integration/run-compose-integration.sh`
-6. Terraform validation (single active stack)
+7. Terraform validation (single active stack)
    - `terraform -chdir=infra/terraform init -backend=false`
    - `terraform -chdir=infra/terraform validate`
 
