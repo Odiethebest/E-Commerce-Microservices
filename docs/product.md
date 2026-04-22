@@ -1,20 +1,20 @@
-# 这套代码为什么存在
+# Why This Repository Exists
 
-想象一个真实的购物高峰夜晚。用户在短时间内大量涌入，浏览商品，加入购物车，完成支付，等待仓库发货。对用户来说，这只是几次点击。对系统来说，这是一连串必须稳定完成的业务动作，任何一个环节抖动，都会直接变成订单失败，支付争议，库存错乱，甚至品牌信任受损。
+Picture a real shopping surge on a busy evening. Thousands of users browse products, add items to carts, submit payment, and expect shipment updates without delay. For the customer, that journey feels simple. For the platform, it is a tightly coupled chain of business events where one weak link can trigger failed orders, payment disputes, inventory drift, and loss of trust.
 
-这个仓库就是在这样的产品视角下诞生的。它不是为了展示某一个单点技术，而是为了回答一个更实际的问题。当业务增长，流量波动，系统依赖变多时，怎样把下单这条关键链路做成可扩展，可观测，可恢复，可持续演进的工程系统。
+This repository was built from a product perspective to solve that exact problem. It does not exist to showcase isolated technologies. It exists to make the checkout path reliable as traffic grows, dependencies multiply, and failure scenarios become more complex. The goal is to keep the system scalable, observable, recoverable, and maintainable over time.
 
-在这里，商品服务，购物车服务，支付授权，消息队列，仓储消费者，和可选的键值存储不再是分散的实验代码，而是围绕同一条业务主线被组织起来。每个服务关注自己的职责，同时通过明确接口协作。代码里强调的不是临时跑通，而是稳定行为和可预期故障处理。比如外部调用超时与重试边界，结算幂等，发布消费链路验证，降级策略，集成测试和持续集成门禁，这些都在保护一件事，用户的每一次下单都应该得到一致且可解释的结果。
+Product service, cart service, payment authorization, message delivery, warehouse consumption, and optional key value persistence are organized around one business flow. Each service owns a clear responsibility and collaborates through explicit contracts. The emphasis is not on quick demos. The emphasis is deterministic behavior under stress. Timeout boundaries, retry limits, checkout idempotency, publish consume verification, graceful fallback, integration tests, and CI quality gates all protect one outcome. Every customer checkout should produce a consistent and explainable result.
 
-# 什么是分布式微服务
+# What Distributed Microservices Mean
 
-分布式微服务可以理解为把一套大系统拆成多个小而专注的服务，每个服务独立部署，独立扩容，独立演进。它们通过网络通信协作完成完整业务。这样做的价值是，当某个能力需要快速迭代或单独扩容时，不必牵动整个系统。
+Distributed microservices break a large system into focused services that can be deployed, scaled, and evolved independently. These services communicate over the network to complete end to end business workflows. The advantage is organizational and technical agility. Teams can improve one capability without forcing a full system release.
 
-但这也带来新的工程挑战。调用链变长，网络不稳定会放大问题，数据一致性需要额外设计，故障传播速度更快。于是，微服务不是简单拆分代码，而是一整套工程纪律。接口契约要明确，超时重试要有边界，状态转换要可追踪，消息传递要可验证，异常返回要统一，自动化测试要覆盖关键链路。这个仓库的价值就在于把这些纪律具体落在代码和流程中，让系统在复杂环境下仍然保持业务确定性。
+This model also introduces real engineering challenges. Call chains become longer, network faults become part of normal operation, consistency requires explicit design, and failures can propagate quickly if boundaries are weak. That is why microservices are not just a code layout choice. They are an engineering discipline. API contracts must be clear. Timeouts and retries must be bounded. State transitions must be traceable. Message paths must be verifiable. Error mapping must stay consistent. Automated checks must guard critical flows. The value of this repository is that these principles are implemented in code, tests, and operational runbooks.
 
-# 从作业到产品化仓库的演进
+# From Assignments to a Product Grade Foundation
 
-这个仓库也记录了一条清晰的演进路径。从早期的单点验证到跨服务协作，再到分布式存储与实验治理，能力是一层层叠加出来的。
+This codebase also captures a clear evolution path. It started with targeted experiments, then expanded into service integration, and finally matured into distributed storage and operational hardening.
 
 Assignment 2  
 https://github.khoury.northeastern.edu/odieyangkhoury/cs6650-assignment2
@@ -25,4 +25,4 @@ https://github.khoury.northeastern.edu/odieyangkhoury/cs6650-assignment3
 Assignment 4  
 https://github.khoury.northeastern.edu/odieyangkhoury/cs6650-assignment4
 
-今天的代码仓库不是这几段历史的简单拼接，而是一次面向长期维护的重构。它把经验沉淀为可执行的工程标准，让后续功能开发可以站在稳定底座上继续前进。
+The current repository is not a simple merge of historical work. It is a deliberate consolidation for long term development. Lessons learned were converted into executable standards so future features can ship on a stable engineering base.
