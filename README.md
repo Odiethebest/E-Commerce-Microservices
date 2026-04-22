@@ -236,7 +236,7 @@ mvn -q -pl services/shopping-cart-service -am test
 ## Documentation
 
 - Product story and context: [docs/product.md](docs/product.md)
-- Brief lineage and acknowledgements: CS6650, Prof. Mishra, and the original team are summarized in [docs/product.md](docs/product.md#9-repository-lineage-and-acknowledgements)
+
 - Runbooks index: [docs/README.md](docs/README.md)
 - Local workflow: [docs/runbooks/local-development.md](docs/runbooks/local-development.md)
 - Failure mode contract: [docs/runbooks/failure-modes.md](docs/runbooks/failure-modes.md)
@@ -244,8 +244,12 @@ mvn -q -pl services/shopping-cart-service -am test
 - Architecture rationale: [docs/runbooks/design-rationale-a2-a3-a4.md](docs/runbooks/design-rationale-a2-a3-a4.md)
 - Deploy compose usage matrix: [deploy/README.md](deploy/README.md)
 - API contract-first workflow: [api/README.md](api/README.md)
-- To see more of my work, click: [odieyang.com/work](https://odieyang.com/work)
-- LinkedIn: [Ziqi Yang](https://www.linkedin.com/in/ziqi-y-747530316/)
+
+Brief lineage and acknowledgements: CS6650, Prof. Mishra, and the original team are summarized in [docs/product.md](docs/product.md#9-repository-lineage-and-acknowledgements)
+
+To see more of my work, click: [odieyang.com/work](https://odieyang.com/work)
+
+LinkedIn: [Ziqi Yang](https://www.linkedin.com/in/ziqi-y-747530316/)
 
 ---
 
