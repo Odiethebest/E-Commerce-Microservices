@@ -10,6 +10,9 @@ services:
     environment:
       WRITE_QUORUM_SIZE: ${WRITE_QUORUM_SIZE:-5}
       READ_QUORUM_SIZE: ${READ_QUORUM_SIZE:-1}
+      APP_AUTH_ENABLED: ${APP_AUTH_ENABLED:-false}
+      APP_AUTH_API_KEY: ${APP_AUTH_API_KEY:-}
+      APP_AUTH_JWT_SECRET: ${APP_AUTH_JWT_SECRET:-}
 
   node2:
     image: cs6650/kv-node:latest
@@ -21,6 +24,9 @@ services:
     environment:
       WRITE_QUORUM_SIZE: ${WRITE_QUORUM_SIZE:-5}
       READ_QUORUM_SIZE: ${READ_QUORUM_SIZE:-1}
+      APP_AUTH_ENABLED: ${APP_AUTH_ENABLED:-false}
+      APP_AUTH_API_KEY: ${APP_AUTH_API_KEY:-}
+      APP_AUTH_JWT_SECRET: ${APP_AUTH_JWT_SECRET:-}
 
   node3:
     image: cs6650/kv-node:latest
@@ -32,6 +38,9 @@ services:
     environment:
       WRITE_QUORUM_SIZE: ${WRITE_QUORUM_SIZE:-5}
       READ_QUORUM_SIZE: ${READ_QUORUM_SIZE:-1}
+      APP_AUTH_ENABLED: ${APP_AUTH_ENABLED:-false}
+      APP_AUTH_API_KEY: ${APP_AUTH_API_KEY:-}
+      APP_AUTH_JWT_SECRET: ${APP_AUTH_JWT_SECRET:-}
 
   node4:
     image: cs6650/kv-node:latest
@@ -43,6 +52,9 @@ services:
     environment:
       WRITE_QUORUM_SIZE: ${WRITE_QUORUM_SIZE:-5}
       READ_QUORUM_SIZE: ${READ_QUORUM_SIZE:-1}
+      APP_AUTH_ENABLED: ${APP_AUTH_ENABLED:-false}
+      APP_AUTH_API_KEY: ${APP_AUTH_API_KEY:-}
+      APP_AUTH_JWT_SECRET: ${APP_AUTH_JWT_SECRET:-}
 
   node5:
     image: cs6650/kv-node:latest
@@ -54,3 +66,6 @@ services:
     environment:
       WRITE_QUORUM_SIZE: ${WRITE_QUORUM_SIZE:-5}
       READ_QUORUM_SIZE: ${READ_QUORUM_SIZE:-1}
+      APP_AUTH_ENABLED: ${APP_AUTH_ENABLED:-false}
+      APP_AUTH_API_KEY: ${APP_AUTH_API_KEY:-}
+      APP_AUTH_JWT_SECRET: ${APP_AUTH_JWT_SECRET:-}

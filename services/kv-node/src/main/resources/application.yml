@@ -12,6 +12,16 @@ kv:
   write-quorum-size: ${WRITE_QUORUM_SIZE:5}
   read-quorum-size: ${READ_QUORUM_SIZE:1}
 
+# API Key + JWT Bearer authentication (matches api/openapi.yaml securitySchemes).
+# /health, /local_read (ALB health probe), and /kv/internal/** (node-to-node, isolated
+# at the Security Group layer) stay permit-all even when enabled.
+# JWT secret must be at least 32 bytes (HS256).
+app:
+  auth:
+    enabled: ${APP_AUTH_ENABLED:false}
+    api-key: ${APP_AUTH_API_KEY:}
+    jwt-secret: ${APP_AUTH_JWT_SECRET:}
+
 logging:
   level:
     root: INFO

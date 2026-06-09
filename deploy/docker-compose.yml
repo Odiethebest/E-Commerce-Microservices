@@ -24,6 +24,9 @@ services:
     environment:
       SERVER_PORT: 8082
       CREDIT_CARD_APPROVAL_RATE: ${CREDIT_CARD_APPROVAL_RATE:-0.9}
+      APP_AUTH_ENABLED: ${APP_AUTH_ENABLED:-false}
+      APP_AUTH_API_KEY: ${APP_AUTH_API_KEY:-}
+      APP_AUTH_JWT_SECRET: ${APP_AUTH_JWT_SECRET:-}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8082/health >/dev/null 2>&1 || exit 1"]
       interval: 15s
@@ -40,6 +43,9 @@ services:
     environment:
       SERVER_PORT: 8080
       PRODUCT_SERVICE_ERROR_RATE: ${PRODUCT_SERVICE_ERROR_RATE:-0.0}
+      APP_AUTH_ENABLED: ${APP_AUTH_ENABLED:-false}
+      APP_AUTH_API_KEY: ${APP_AUTH_API_KEY:-}
+      APP_AUTH_JWT_SECRET: ${APP_AUTH_JWT_SECRET:-}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health >/dev/null 2>&1 || exit 1"]
       interval: 15s
@@ -68,6 +74,9 @@ services:
       APP_CCA_BASE_URL: ${APP_CCA_BASE_URL:-http://credit-card-authorizer:8082}
       APP_KV_ENABLED: ${APP_KV_ENABLED:-false}
       APP_KV_BASE_URL: ${APP_KV_BASE_URL:-http://node1:8080}
+      APP_AUTH_ENABLED: ${APP_AUTH_ENABLED:-false}
+      APP_AUTH_API_KEY: ${APP_AUTH_API_KEY:-}
+      APP_AUTH_JWT_SECRET: ${APP_AUTH_JWT_SECRET:-}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8081/health >/dev/null 2>&1 || exit 1"]
       interval: 15s
