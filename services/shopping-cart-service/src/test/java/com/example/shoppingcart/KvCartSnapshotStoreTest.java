@@ -10,9 +10,9 @@ import org.springframework.web.client.RestTemplate;
 
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.client.ExpectedCount.once;
 import static org.springframework.test.web.client.ExpectedCount.times;
@@ -27,8 +27,7 @@ class KvCartSnapshotStoreTest {
     void saveRetriesOnServerErrors() {
         RestTemplate restTemplate = new RestTemplate();
         MockRestServiceServer server = MockRestServiceServer.bindTo(restTemplate).build();
-        KvCartSnapshotStore store = new KvCartSnapshotStore(
-                true, "http://kv.test", restTemplate, new ObjectMapper(), 3, 0, 0);
+        KvCartSnapshotStore store = store(true, restTemplate, 3);
 
         server.expect(once(), requestTo("http://kv.test/kv"))
                 .andExpect(method(HttpMethod.PUT))
@@ -41,7 +40,7 @@ class KvCartSnapshotStoreTest {
                 .andRespond(withStatus(HttpStatus.OK));
 
         Cart cart = new Cart(1, 10);
-        cart.setItems(new ConcurrentHashMap<>(Map.of(5, 2)));
+        cart.setItems(Map.of(5, 2));
 
         store.save(cart);
         server.verify();
@@ -51,8 +50,7 @@ class KvCartSnapshotStoreTest {
     void loadRetriesTransientFailureAndReturnsCart() throws Exception {
         RestTemplate restTemplate = new RestTemplate();
         MockRestServiceServer server = MockRestServiceServer.bindTo(restTemplate).build();
-        KvCartSnapshotStore store = new KvCartSnapshotStore(
-                true, "http://kv.test", restTemplate, new ObjectMapper(), 2, 0, 0);
+        KvCartSnapshotStore store = store(true, restTemplate, 2);
 
         String snapshot = new ObjectMapper().writeValueAsString(new Cart(2, 99));
         String payload = "{\"value\":\"" + snapshot.replace("\"", "\\\"") + "\"}";
@@ -76,8 +74,7 @@ class KvCartSnapshotStoreTest {
     void loadReturnsEmptyOnNotFoundWithoutRetry() {
         RestTemplate restTemplate = new RestTemplate();
         MockRestServiceServer server = MockRestServiceServer.bindTo(restTemplate).build();
-        KvCartSnapshotStore store = new KvCartSnapshotStore(
-                true, "http://kv.test", restTemplate, new ObjectMapper(), 3, 0, 0);
+        KvCartSnapshotStore store = store(true, restTemplate, 3);
 
         server.expect(times(1), requestTo("http://kv.test/kv?key=cart:3"))
                 .andExpect(method(HttpMethod.GET))
@@ -93,13 +90,29 @@ class KvCartSnapshotStoreTest {
     void disabledStoreSkipsRemoteCalls() {
         RestTemplate restTemplate = new RestTemplate();
         MockRestServiceServer server = MockRestServiceServer.bindTo(restTemplate).build();
-        KvCartSnapshotStore store = new KvCartSnapshotStore(
-                false, "http://kv.test", restTemplate, new ObjectMapper(), 3, 0, 0);
+        KvCartSnapshotStore store = store(false, restTemplate, 3);
 
         store.save(new Cart(10, 10));
         Optional<Cart> loaded = store.load(10);
 
         assertTrue(loaded.isEmpty());
         server.verify();
+    }
+
+    @Test
+    void anUnreachableKvNeverFailsTheCaller() {
+        InMemoryKvClient kv = new InMemoryKvClient();
+        kv.unreachable = true;
+        KvCartSnapshotStore store = new KvCartSnapshotStore(kv, new ObjectMapper());
+
+        store.save(new Cart(4, 40));
+
+        assertFalse(store.load(4).isPresent());
+    }
+
+    private static KvCartSnapshotStore store(boolean enabled, RestTemplate restTemplate, int maxAttempts) {
+        return new KvCartSnapshotStore(
+                new HttpKvClient(enabled, "http://kv.test", restTemplate, maxAttempts, 0, 0),
+                new ObjectMapper());
     }
 }
