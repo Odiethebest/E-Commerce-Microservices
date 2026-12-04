@@ -31,6 +31,10 @@ public class RabbitMQProducer implements OrderPublisher {
 
     @PostConstruct
     public void init() {
+        // Without mandatory, the broker silently drops a message no queue is
+        // bound to. Spring Boot already sets it because publisher-returns is
+        // on; set it here too so publish safety doesn't hang on that property.
+        rabbitTemplate.setMandatory(true);
         rabbitTemplate.setConfirmCallback((correlationData, ack, cause) -> {
             if (ack) {
                 log.info("Message confirmed by broker. ID={}",
@@ -75,8 +79,24 @@ public class RabbitMQProducer implements OrderPublisher {
                         "RabbitMQ did not acknowledge message"
                 );
             }
+            // The broker acks a message it could not route, after returning it.
+            // Spring AMQP records the return before completing the confirm.
+            if (correlationData.getReturned() != null) {
+                throw new ServiceException(
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        "ORDER_PUBLISH_FAILED",
+                        "RabbitMQ could not route the order to queue '" + queueName + "'"
+                );
+            }
         } catch (ServiceException ex) {
             throw ex;
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new ServiceException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "ORDER_PUBLISH_FAILED",
+                    "Interrupted while waiting for RabbitMQ to confirm the order"
+            );
         } catch (Exception ex) {
             throw new ServiceException(
                     HttpStatus.SERVICE_UNAVAILABLE,

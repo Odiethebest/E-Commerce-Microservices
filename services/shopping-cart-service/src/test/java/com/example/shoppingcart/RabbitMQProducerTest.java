@@ -3,6 +3,8 @@ package com.example.shoppingcart;
 import com.example.shoppingcart.api.ServiceException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.amqp.core.Message;
+import org.springframework.amqp.core.ReturnedMessage;
 import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.http.HttpStatus;
@@ -30,6 +32,35 @@ class RabbitMQProducerTest {
 
         assertTrue(rabbitTemplate.confirmCallbackSet);
         assertTrue(rabbitTemplate.returnsCallbackSet);
+        assertTrue(rabbitTemplate.mandatory, "without mandatory, the broker drops unroutable orders silently");
+    }
+
+    @Test
+    void sendOrderFailsWhenTheBrokerReturnsTheMessage() {
+        // No queue is bound to the routing key: the broker returns the message
+        // and still acks it, so an ack alone doesn't mean the order was queued.
+        rabbitTemplate.nextReturned = true;
+
+        ServiceException ex = assertThrows(ServiceException.class,
+                () -> producer.sendOrder("{\"order_id\":\"abc-123\"}"));
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, ex.getStatus());
+        assertEquals("ORDER_PUBLISH_FAILED", ex.getCode());
+    }
+
+    @Test
+    void sendOrderKeepsTheInterruptFlagWhenInterruptedWhileWaitingForTheBroker() {
+        rabbitTemplate.neverConfirm = true;
+        Thread.currentThread().interrupt();
+        try {
+            ServiceException ex = assertThrows(ServiceException.class,
+                    () -> producer.sendOrder("{\"order_id\":\"abc-123\"}"));
+
+            assertEquals("ORDER_PUBLISH_FAILED", ex.getCode());
+            assertTrue(Thread.currentThread().isInterrupted(), "the interrupt was swallowed");
+        } finally {
+            Thread.interrupted();
+        }
     }
 
     @Test
@@ -65,6 +96,15 @@ class RabbitMQProducerTest {
         private Object message;
         private CorrelationData correlationData;
         private boolean nextAck = true;
+        private boolean nextReturned;
+        private boolean neverConfirm;
+        private boolean mandatory;
+
+        @Override
+        public void setMandatory(boolean mandatory) {
+            this.mandatory = mandatory;
+            super.setMandatory(mandatory);
+        }
 
         @Override
         public void setConfirmCallback(ConfirmCallback confirmCallback) {
@@ -86,8 +126,17 @@ class RabbitMQProducerTest {
             this.routingKey = routingKey;
             this.message = object;
             this.correlationData = correlationData;
+            if (neverConfirm) {
+                return;
+            }
+            if (nextReturned) {
+                // The broker sends basic.return before the ack.
+                correlationData.setReturned(new ReturnedMessage(
+                        new Message(String.valueOf(object).getBytes()), 312, "NO_ROUTE", exchange, routingKey));
+            }
             correlationData.getFuture().complete(new CorrelationData.Confirm(nextAck, nextAck ? null : "nack"));
             nextAck = true;
+            nextReturned = false;
         }
     }
 }
