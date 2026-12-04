@@ -64,7 +64,7 @@ public class CreditCardAuthorizerClient implements PaymentAuthorizer {
         int attempt = 1;
         while (true) {
             try {
-                ApiResponse<Void> response = paymentsApi.processPaymentWithHttpInfo(request);
+                ApiResponse<Void> response = paymentsApi.processPaymentWithHttpInfo(request, null);
                 if (response.getStatusCode() == 200) {
                     return Result.APPROVED;
                 }

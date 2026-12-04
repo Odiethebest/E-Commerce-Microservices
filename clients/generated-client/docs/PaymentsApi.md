@@ -11,7 +11,7 @@ All URIs are relative to *https://api.example.com/v1*
 
 ## processPayment
 
-> void processPayment(processPaymentRequest)
+> void processPayment(processPaymentRequest, idempotencyKey)
 
 Authorize and process credit card payment, called by shoppinCart.checkout. Internal API
 
@@ -45,8 +45,9 @@ public class Example {
 
         PaymentsApi apiInstance = new PaymentsApi(defaultClient);
         ProcessPaymentRequest processPaymentRequest = new ProcessPaymentRequest(); // ProcessPaymentRequest | 
+        String idempotencyKey = "3f1c2a9e-5b7d-4e2a-9c1f-8d6b0a4e2f10"; // String | Makes retries safe. A request with the key and card number of an earlier one gets that request's result again instead of a new authorization; with another card number it gets 422.
         try {
-            apiInstance.processPayment(processPaymentRequest);
+            apiInstance.processPayment(processPaymentRequest, idempotencyKey);
         } catch (ApiException e) {
             System.err.println("Exception when calling PaymentsApi#processPayment");
             System.err.println("Status code: " + e.getCode());
@@ -64,6 +65,7 @@ public class Example {
 | Name | Type | Description  | Notes |
 |------------- | ------------- | ------------- | -------------|
 | **processPaymentRequest** | [**ProcessPaymentRequest**](ProcessPaymentRequest.md)|  | |
+| **idempotencyKey** | **String**| Makes retries safe. A request with the key and card number of an earlier one gets that request&#39;s result again instead of a new authorization; with another card number it gets 422. | [optional] |
 
 ### Return type
 
@@ -82,14 +84,15 @@ null (empty response body)
 ### HTTP response details
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
-| **200** | Payment authorized successfully |  -  |
-| **400** | Invalid payment information |  -  |
-| **402** | Payment declined |  -  |
+| **200** | Payment authorized successfully |  * Idempotent-Replayed - &#x60;true&#x60; when this is the kept result of an earlier request with the same Idempotency-Key <br>  |
+| **400** | Invalid payment information, or an Idempotency-Key that is empty or longer than 255 characters |  -  |
+| **402** | Payment declined |  * Idempotent-Replayed - &#x60;true&#x60; when this is the kept result of an earlier request with the same Idempotency-Key <br>  |
+| **422** | The Idempotency-Key was first used with another card number |  -  |
 | **500** | Internal server error |  -  |
 
 ## processPaymentWithHttpInfo
 
-> ApiResponse<Void> processPayment processPaymentWithHttpInfo(processPaymentRequest)
+> ApiResponse<Void> processPayment processPaymentWithHttpInfo(processPaymentRequest, idempotencyKey)
 
 Authorize and process credit card payment, called by shoppinCart.checkout. Internal API
 
@@ -124,8 +127,9 @@ public class Example {
 
         PaymentsApi apiInstance = new PaymentsApi(defaultClient);
         ProcessPaymentRequest processPaymentRequest = new ProcessPaymentRequest(); // ProcessPaymentRequest | 
+        String idempotencyKey = "3f1c2a9e-5b7d-4e2a-9c1f-8d6b0a4e2f10"; // String | Makes retries safe. A request with the key and card number of an earlier one gets that request's result again instead of a new authorization; with another card number it gets 422.
         try {
-            ApiResponse<Void> response = apiInstance.processPaymentWithHttpInfo(processPaymentRequest);
+            ApiResponse<Void> response = apiInstance.processPaymentWithHttpInfo(processPaymentRequest, idempotencyKey);
             System.out.println("Status code: " + response.getStatusCode());
             System.out.println("Response headers: " + response.getHeaders());
         } catch (ApiException e) {
@@ -145,6 +149,7 @@ public class Example {
 | Name | Type | Description  | Notes |
 |------------- | ------------- | ------------- | -------------|
 | **processPaymentRequest** | [**ProcessPaymentRequest**](ProcessPaymentRequest.md)|  | |
+| **idempotencyKey** | **String**| Makes retries safe. A request with the key and card number of an earlier one gets that request&#39;s result again instead of a new authorization; with another card number it gets 422. | [optional] |
 
 ### Return type
 
@@ -163,8 +168,9 @@ ApiResponse<Void>
 ### HTTP response details
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
-| **200** | Payment authorized successfully |  -  |
-| **400** | Invalid payment information |  -  |
-| **402** | Payment declined |  -  |
+| **200** | Payment authorized successfully |  * Idempotent-Replayed - &#x60;true&#x60; when this is the kept result of an earlier request with the same Idempotency-Key <br>  |
+| **400** | Invalid payment information, or an Idempotency-Key that is empty or longer than 255 characters |  -  |
+| **402** | Payment declined |  * Idempotent-Replayed - &#x60;true&#x60; when this is the kept result of an earlier request with the same Idempotency-Key <br>  |
+| **422** | The Idempotency-Key was first used with another card number |  -  |
 | **500** | Internal server error |  -  |
 

@@ -76,7 +76,8 @@ class CreditCardAuthorizerClientTest {
 
         @Override
         @SuppressWarnings("unchecked")
-        public ApiResponse<Void> processPaymentWithHttpInfo(ProcessPaymentRequest processPaymentRequest) throws ApiException {
+        public ApiResponse<Void> processPaymentWithHttpInfo(ProcessPaymentRequest processPaymentRequest,
+                                                            String idempotencyKey) throws ApiException {
             calls++;
             Object next = scriptedResults.remove();
             if (next instanceof ApiException apiException) {
