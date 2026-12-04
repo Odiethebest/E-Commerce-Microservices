@@ -1,7 +1,7 @@
 package com.example.shoppingcart.service;
 
-import com.example.shoppingcart.Cart;
 import com.example.shoppingcart.api.ServiceException;
+import com.example.shoppingcart.external.CartSnapshot;
 import com.example.shoppingcart.external.CartSnapshotStore;
 import com.example.shoppingcart.external.OrderPublisher;
 import com.example.shoppingcart.external.PaymentAuthorizer;
@@ -139,17 +139,17 @@ class ShoppingCartServiceTest {
     }
 
     private static class InMemorySnapshotStore implements CartSnapshotStore {
-        private Cart cart;
+        private CartSnapshot snapshot;
 
         @Override
-        public void save(Cart cart) {
-            this.cart = cart;
+        public void save(CartSnapshot snapshot) {
+            this.snapshot = snapshot;
         }
 
         @Override
-        public Optional<Cart> load(int cartId) {
-            if (cart != null && cart.getCartId() == cartId) {
-                return Optional.of(cart);
+        public Optional<CartSnapshot> load(int cartId) {
+            if (snapshot != null && snapshot.cartId() == cartId) {
+                return Optional.of(snapshot);
             }
             return Optional.empty();
         }

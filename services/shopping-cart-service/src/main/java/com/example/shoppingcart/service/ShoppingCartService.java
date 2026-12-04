@@ -2,6 +2,7 @@ package com.example.shoppingcart.service;
 
 import com.example.shoppingcart.Cart;
 import com.example.shoppingcart.api.ServiceException;
+import com.example.shoppingcart.external.CartSnapshot;
 import com.example.shoppingcart.external.CartSnapshotStore;
 import com.example.shoppingcart.external.OrderPublisher;
 import com.example.shoppingcart.external.PaymentAuthorizer;
@@ -27,6 +28,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * an item added meanwhile waits, then is rejected with 409 if the checkout
  * succeeded. Concurrent checkouts of one cart run one at a time, so it is
  * authorized and published at most once.
+ *
+ * <p>With KV enabled, a cart's snapshot, checkout state included, is saved after every change,
+ * so a cart loaded after a restart is still checked out.
  */
 @Service
 public class ShoppingCartService {
@@ -64,7 +68,7 @@ public class ShoppingCartService {
         int cartId = cartIdGenerator.incrementAndGet();
         Cart cart = new Cart(cartId, customerId);
         cartStore.put(cartId, cart);
-        snapshotStore.save(cart);
+        saveSnapshot(cart, null);
         return cartId;
     }
 
@@ -79,7 +83,7 @@ public class ShoppingCartService {
             }
             cart.addItem(productId, quantity);
             // Under the lock, so snapshots reach the store in the order the cart changed.
-            snapshotStore.save(cart);
+            saveSnapshot(cart, null);
         }
     }
 
@@ -107,24 +111,32 @@ public class ShoppingCartService {
                 throw new ServiceException(HttpStatus.BAD_REQUEST, "INVALID_STATE", "Cart is empty");
             }
 
-            try {
-                PaymentAuthorizer.Result result = paymentAuthorizer.authorize(creditCardNumber);
-                if (result == PaymentAuthorizer.Result.INVALID_FORMAT) {
-                    throw new ServiceException(HttpStatus.BAD_REQUEST, "INVALID_FORMAT", "Invalid credit card format");
-                }
-                if (result == PaymentAuthorizer.Result.DECLINED) {
-                    throw new ServiceException(HttpStatus.PAYMENT_REQUIRED, "DECLINED", "Payment declined");
-                }
+            int orderId = authorizeAndPublish(cart, creditCardNumber);
+            completedCheckouts.put(cartId, orderId);
+            // So the cart is still checked out after a restart. Best effort, like every snapshot:
+            // the order is already placed whatever happens here.
+            saveSnapshot(cart, orderId);
+            return orderId;
+        }
+    }
 
-                int orderId = orderIdGenerator.incrementAndGet();
-                orderPublisher.publish(orderMessage(orderId, cart));
-                completedCheckouts.put(cartId, orderId);
-                return orderId;
-            } catch (ServiceException ex) {
-                throw ex;
-            } catch (RuntimeException ex) {
-                throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR, "ORDER_PROCESSING_FAILED", "Failed to process order");
+    private int authorizeAndPublish(Cart cart, String creditCardNumber) {
+        try {
+            PaymentAuthorizer.Result result = paymentAuthorizer.authorize(creditCardNumber);
+            if (result == PaymentAuthorizer.Result.INVALID_FORMAT) {
+                throw new ServiceException(HttpStatus.BAD_REQUEST, "INVALID_FORMAT", "Invalid credit card format");
             }
+            if (result == PaymentAuthorizer.Result.DECLINED) {
+                throw new ServiceException(HttpStatus.PAYMENT_REQUIRED, "DECLINED", "Payment declined");
+            }
+
+            int orderId = orderIdGenerator.incrementAndGet();
+            orderPublisher.publish(orderMessage(orderId, cart));
+            return orderId;
+        } catch (ServiceException ex) {
+            throw ex;
+        } catch (RuntimeException ex) {
+            throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR, "ORDER_PROCESSING_FAILED", "Failed to process order");
         }
     }
 
@@ -144,6 +156,10 @@ public class ShoppingCartService {
         } catch (JsonProcessingException ex) {
             throw new IllegalStateException("Could not serialize order " + orderId, ex);
         }
+    }
+
+    private void saveSnapshot(Cart cart, Integer orderId) {
+        snapshotStore.save(CartSnapshot.of(cart, orderId));
     }
 
     private Object lockFor(int cartId) {
@@ -168,11 +184,18 @@ public class ShoppingCartService {
         if (local != null) {
             return local;
         }
-        Optional<Cart> fromSnapshot = snapshotStore.load(cartId);
-        if (fromSnapshot.isEmpty()) {
+        Optional<CartSnapshot> snapshot = snapshotStore.load(cartId);
+        if (snapshot.isEmpty()) {
             return null;
         }
-        Cart winner = cartStore.putIfAbsent(cartId, fromSnapshot.get());
-        return winner != null ? winner : fromSnapshot.get();
+        Integer orderId = snapshot.get().orderId();
+        if (orderId != null) {
+            // Before the cart is visible in memory, so no request can find it there and
+            // check it out again.
+            completedCheckouts.putIfAbsent(cartId, orderId);
+        }
+        Cart loaded = snapshot.get().toCart();
+        Cart winner = cartStore.putIfAbsent(cartId, loaded);
+        return winner != null ? winner : loaded;
     }
 }

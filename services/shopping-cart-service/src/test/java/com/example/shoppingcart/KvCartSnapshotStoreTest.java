@@ -1,5 +1,6 @@
 package com.example.shoppingcart;
 
+import com.example.shoppingcart.external.CartSnapshot;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
@@ -13,6 +14,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.client.ExpectedCount.once;
 import static org.springframework.test.web.client.ExpectedCount.times;
@@ -39,10 +41,7 @@ class KvCartSnapshotStoreTest {
                 .andExpect(method(HttpMethod.PUT))
                 .andRespond(withStatus(HttpStatus.OK));
 
-        Cart cart = new Cart(1, 10);
-        cart.setItems(Map.of(5, 2));
-
-        store.save(cart);
+        store.save(new CartSnapshot(1, 10, Map.of(5, 2), null));
         server.verify();
     }
 
@@ -62,11 +61,12 @@ class KvCartSnapshotStoreTest {
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess(payload, MediaType.APPLICATION_JSON));
 
-        Optional<Cart> cart = store.load(2);
+        Optional<CartSnapshot> cart = store.load(2);
 
         assertTrue(cart.isPresent());
-        assertEquals(2, cart.get().getCartId());
-        assertEquals(99, cart.get().getCustomerId());
+        assertEquals(2, cart.get().cartId());
+        assertEquals(99, cart.get().customerId());
+        assertNull(cart.get().orderId());
         server.verify();
     }
 
@@ -80,7 +80,7 @@ class KvCartSnapshotStoreTest {
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(withStatus(HttpStatus.NOT_FOUND));
 
-        Optional<Cart> cart = store.load(3);
+        Optional<CartSnapshot> cart = store.load(3);
 
         assertTrue(cart.isEmpty());
         server.verify();
@@ -92,11 +92,32 @@ class KvCartSnapshotStoreTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(restTemplate).build();
         KvCartSnapshotStore store = store(false, restTemplate, 3);
 
-        store.save(new Cart(10, 10));
-        Optional<Cart> loaded = store.load(10);
+        store.save(new CartSnapshot(10, 10, Map.of(), null));
+        Optional<CartSnapshot> loaded = store.load(10);
 
         assertTrue(loaded.isEmpty());
         server.verify();
+    }
+
+    @Test
+    void savesTheCheckoutStateAndReadsItBack() {
+        InMemoryKvClient kv = new InMemoryKvClient();
+        KvCartSnapshotStore store = new KvCartSnapshotStore(kv, new ObjectMapper());
+
+        store.save(new CartSnapshot(4, 40, Map.of(5, 2), 17));
+
+        assertEquals(Optional.of(new CartSnapshot(4, 40, Map.of(5, 2), 17)), store.load(4));
+    }
+
+    @Test
+    void anOpenCartIsSavedWithoutAnOrderIdSoEarlierReleasesCanStillReadIt() throws Exception {
+        InMemoryKvClient kv = new InMemoryKvClient();
+        new KvCartSnapshotStore(kv, new ObjectMapper()).save(new CartSnapshot(4, 40, Map.of(5, 2), null));
+
+        // Earlier releases read snapshots as a Cart, with a mapper that rejects unknown fields.
+        Cart cart = new ObjectMapper().readValue(kv.data.get("cart:4"), Cart.class);
+
+        assertEquals(Map.of(5, 2), cart.getItems());
     }
 
     @Test
@@ -105,7 +126,7 @@ class KvCartSnapshotStoreTest {
         kv.unreachable = true;
         KvCartSnapshotStore store = new KvCartSnapshotStore(kv, new ObjectMapper());
 
-        store.save(new Cart(4, 40));
+        store.save(new CartSnapshot(4, 40, Map.of(), null));
 
         assertFalse(store.load(4).isPresent());
     }

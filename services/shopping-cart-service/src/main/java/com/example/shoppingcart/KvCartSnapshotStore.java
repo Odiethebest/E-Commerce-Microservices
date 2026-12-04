@@ -1,5 +1,6 @@
 package com.example.shoppingcart;
 
+import com.example.shoppingcart.external.CartSnapshot;
 import com.example.shoppingcart.external.CartSnapshotStore;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -15,7 +16,8 @@ import java.util.Optional;
 @Component
 public class KvCartSnapshotStore implements CartSnapshotStore {
 
-    private static final String KEY_PREFIX = "cart:";
+    /** Cart snapshots live under this prefix followed by the cart ID. */
+    public static final String KEY_PREFIX = "cart:";
 
     private static final Logger log = LoggerFactory.getLogger(KvCartSnapshotStore.class);
 
@@ -28,19 +30,19 @@ public class KvCartSnapshotStore implements CartSnapshotStore {
     }
 
     @Override
-    public void save(Cart cart) {
+    public void save(CartSnapshot snapshot) {
         if (!kv.isEnabled()) {
             return;
         }
         try {
-            kv.put(KEY_PREFIX + cart.getCartId(), objectMapper.writeValueAsString(cart));
+            kv.put(KEY_PREFIX + snapshot.cartId(), objectMapper.writeValueAsString(snapshot));
         } catch (Exception ex) {
-            logFailure("save", cart.getCartId(), ex);
+            logFailure("save", snapshot.cartId(), ex);
         }
     }
 
     @Override
-    public Optional<Cart> load(int cartId) {
+    public Optional<CartSnapshot> load(int cartId) {
         if (!kv.isEnabled()) {
             return Optional.empty();
         }
@@ -49,7 +51,7 @@ public class KvCartSnapshotStore implements CartSnapshotStore {
             if (json.isEmpty()) {
                 return Optional.empty();
             }
-            return Optional.of(objectMapper.readValue(json.get(), Cart.class));
+            return Optional.of(objectMapper.readValue(json.get(), CartSnapshot.class));
         } catch (Exception ex) {
             logFailure("load", cartId, ex);
             return Optional.empty();
