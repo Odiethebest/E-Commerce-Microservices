@@ -79,6 +79,18 @@ With KV enabled, carts outlive a restart, so IDs must too:
 
 Retries are applied only to transient failures (network/5xx/transport-level errors).
 
+#### Payment idempotency
+
+A retry must not charge twice when the first request reached the authorizer but its answer was lost, for example after a read timeout. Every payment request therefore carries an `Idempotency-Key` header (api/openapi.yaml, `processPayment`).
+
+- shopping-cart-service gives each cart's payment attempt a random key. The client's retries send it unchanged.
+- A later checkout of the same cart, with the same card, reuses the key while the attempt has no final answer: after `503 CCA_UNAVAILABLE`, or after `503 ORDER_PUBLISH_FAILED` following an approval. The authorizer then answers with its earlier decision instead of authorizing again.
+- After a final answer (`402 DECLINED`, `400 INVALID_FORMAT`) or a successful checkout, the next checkout of the cart is a new payment with a new key. So is a checkout with another card.
+- credit-card-authorizer keeps the decision for each key and answers a repeat of the key and card number with it, marked `Idempotent-Replayed: true`. It does not authorize again. Requests with the same key that arrive together are decided once. A key reused with another card number gets `422 IDEMPOTENCY_KEY_REUSED`; an empty key, or one longer than 255 characters, gets `400 INVALID_FORMAT`. A request without the header is authorized every time, as before.
+- Keys are kept in the authorizer's memory for `app.credit-card.idempotency.ttl` (default `PT24H`), at most `app.credit-card.idempotency.max-entries` (default `20000`, oldest dropped first).
+
+Limits: neither side keeps keys across a restart. If the authorizer restarts, or the shopping-cart service restarts while a payment's outcome is unknown, the next attempt is a new authorization. The payment request carries no amount, so a replayed approval also covers items added to the cart after it; if the request ever carries an amount, the amount must be part of what a key is checked against.
+
 ### KV snapshot store (optional)
 
 - Connect timeout: `app.kv.connect-timeout-ms` (default `500`)

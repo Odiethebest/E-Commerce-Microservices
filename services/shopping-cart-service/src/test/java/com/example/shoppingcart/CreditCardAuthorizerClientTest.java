@@ -10,6 +10,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 
@@ -26,7 +28,7 @@ class CreditCardAuthorizerClientTest {
 
         CreditCardAuthorizerClient client = new CreditCardAuthorizerClient(paymentsApi, 3, 0, 0);
 
-        PaymentAuthorizer.Result result = client.authorize("1234-5678-9012-3456");
+        PaymentAuthorizer.Result result = client.authorize("1234-5678-9012-3456", "key-1");
         assertEquals(PaymentAuthorizer.Result.APPROVED, result);
         assertEquals(2, paymentsApi.calls());
     }
@@ -38,7 +40,7 @@ class CreditCardAuthorizerClientTest {
 
         CreditCardAuthorizerClient client = new CreditCardAuthorizerClient(paymentsApi, 3, 0, 0);
 
-        PaymentAuthorizer.Result result = client.authorize("bad-card");
+        PaymentAuthorizer.Result result = client.authorize("bad-card", "key-1");
         assertEquals(PaymentAuthorizer.Result.INVALID_FORMAT, result);
         assertEquals(1, paymentsApi.calls());
     }
@@ -52,15 +54,29 @@ class CreditCardAuthorizerClientTest {
         CreditCardAuthorizerClient client = new CreditCardAuthorizerClient(paymentsApi, 2, 0, 0);
 
         ServiceException ex = assertThrows(ServiceException.class,
-                () -> client.authorize("1234-5678-9012-3456"));
+                () -> client.authorize("1234-5678-9012-3456", "key-1"));
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, ex.getStatus());
         assertEquals("CCA_UNAVAILABLE", ex.getCode());
         assertEquals(2, paymentsApi.calls());
     }
 
+    @Test
+    void everyRetryOfOnePaymentSendsItsIdempotencyKey() {
+        StubPaymentsApi paymentsApi = new StubPaymentsApi();
+        paymentsApi.enqueueException(new ApiException(0, "read timed out"));
+        paymentsApi.enqueueException(new ApiException(503, "temporary error"));
+        paymentsApi.enqueueResponse(new ApiResponse<>(200, Map.of()));
+
+        CreditCardAuthorizerClient client = new CreditCardAuthorizerClient(paymentsApi, 3, 0, 0);
+
+        assertEquals(PaymentAuthorizer.Result.APPROVED, client.authorize("1234-5678-9012-3456", "cart-7-payment"));
+        assertEquals(List.of("cart-7-payment", "cart-7-payment", "cart-7-payment"), paymentsApi.idempotencyKeys);
+    }
+
     private static final class StubPaymentsApi extends PaymentsApi {
         private final Queue<Object> scriptedResults = new ArrayDeque<>();
         private int calls;
+        private final List<String> idempotencyKeys = new ArrayList<>();
 
         void enqueueResponse(ApiResponse<Void> response) {
             scriptedResults.add(response);
@@ -76,8 +92,10 @@ class CreditCardAuthorizerClientTest {
 
         @Override
         @SuppressWarnings("unchecked")
-        public ApiResponse<Void> processPaymentWithHttpInfo(ProcessPaymentRequest processPaymentRequest) throws ApiException {
+        public ApiResponse<Void> processPaymentWithHttpInfo(ProcessPaymentRequest processPaymentRequest,
+                                                            String idempotencyKey) throws ApiException {
             calls++;
+            idempotencyKeys.add(idempotencyKey);
             Object next = scriptedResults.remove();
             if (next instanceof ApiException apiException) {
                 throw apiException;

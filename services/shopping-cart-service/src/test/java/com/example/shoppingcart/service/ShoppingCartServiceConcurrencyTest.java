@@ -305,7 +305,7 @@ class ShoppingCartServiceConcurrencyTest {
         }
 
         @Override
-        public Result authorize(String creditCardNumber) {
+        public Result authorize(String creditCardNumber, String idempotencyKey) {
             int call = calls.getAndIncrement();
             maxInside.accumulateAndGet(inside.incrementAndGet(), Math::max);
             try {

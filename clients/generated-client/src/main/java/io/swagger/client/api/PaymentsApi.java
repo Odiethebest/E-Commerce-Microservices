@@ -167,44 +167,48 @@ public class PaymentsApi {
    * Authorize and process credit card payment, called by shoppinCart.checkout. Internal API
    * Process payment for a shopping cart using credit card information
    * @param processPaymentRequest  (required)
+   * @param idempotencyKey Makes retries safe. A request with the key and card number of an earlier one gets that request&#39;s result again instead of a new authorization; with another card number it gets 422. (optional)
    * @throws ApiException if fails to make API call
    */
-  public void processPayment(@javax.annotation.Nonnull ProcessPaymentRequest processPaymentRequest) throws ApiException {
-    processPayment(processPaymentRequest, null);
+  public void processPayment(@javax.annotation.Nonnull ProcessPaymentRequest processPaymentRequest, @javax.annotation.Nullable String idempotencyKey) throws ApiException {
+    processPayment(processPaymentRequest, idempotencyKey, null);
   }
 
   /**
    * Authorize and process credit card payment, called by shoppinCart.checkout. Internal API
    * Process payment for a shopping cart using credit card information
    * @param processPaymentRequest  (required)
+   * @param idempotencyKey Makes retries safe. A request with the key and card number of an earlier one gets that request&#39;s result again instead of a new authorization; with another card number it gets 422. (optional)
    * @param headers Optional headers to include in the request
    * @throws ApiException if fails to make API call
    */
-  public void processPayment(@javax.annotation.Nonnull ProcessPaymentRequest processPaymentRequest, Map<String, String> headers) throws ApiException {
-    processPaymentWithHttpInfo(processPaymentRequest, headers);
+  public void processPayment(@javax.annotation.Nonnull ProcessPaymentRequest processPaymentRequest, @javax.annotation.Nullable String idempotencyKey, Map<String, String> headers) throws ApiException {
+    processPaymentWithHttpInfo(processPaymentRequest, idempotencyKey, headers);
   }
 
   /**
    * Authorize and process credit card payment, called by shoppinCart.checkout. Internal API
    * Process payment for a shopping cart using credit card information
    * @param processPaymentRequest  (required)
+   * @param idempotencyKey Makes retries safe. A request with the key and card number of an earlier one gets that request&#39;s result again instead of a new authorization; with another card number it gets 422. (optional)
    * @return ApiResponse&lt;Void&gt;
    * @throws ApiException if fails to make API call
    */
-  public ApiResponse<Void> processPaymentWithHttpInfo(@javax.annotation.Nonnull ProcessPaymentRequest processPaymentRequest) throws ApiException {
-    return processPaymentWithHttpInfo(processPaymentRequest, null);
+  public ApiResponse<Void> processPaymentWithHttpInfo(@javax.annotation.Nonnull ProcessPaymentRequest processPaymentRequest, @javax.annotation.Nullable String idempotencyKey) throws ApiException {
+    return processPaymentWithHttpInfo(processPaymentRequest, idempotencyKey, null);
   }
 
   /**
    * Authorize and process credit card payment, called by shoppinCart.checkout. Internal API
    * Process payment for a shopping cart using credit card information
    * @param processPaymentRequest  (required)
+   * @param idempotencyKey Makes retries safe. A request with the key and card number of an earlier one gets that request&#39;s result again instead of a new authorization; with another card number it gets 422. (optional)
    * @param headers Optional headers to include in the request
    * @return ApiResponse&lt;Void&gt;
    * @throws ApiException if fails to make API call
    */
-  public ApiResponse<Void> processPaymentWithHttpInfo(@javax.annotation.Nonnull ProcessPaymentRequest processPaymentRequest, Map<String, String> headers) throws ApiException {
-    HttpRequest.Builder localVarRequestBuilder = processPaymentRequestBuilder(processPaymentRequest, headers);
+  public ApiResponse<Void> processPaymentWithHttpInfo(@javax.annotation.Nonnull ProcessPaymentRequest processPaymentRequest, @javax.annotation.Nullable String idempotencyKey, Map<String, String> headers) throws ApiException {
+    HttpRequest.Builder localVarRequestBuilder = processPaymentRequestBuilder(processPaymentRequest, idempotencyKey, headers);
     try {
       HttpResponse<InputStream> localVarResponse = memberVarHttpClient.send(
           localVarRequestBuilder.build(),
@@ -240,7 +244,7 @@ public class PaymentsApi {
     }
   }
 
-  private HttpRequest.Builder processPaymentRequestBuilder(@javax.annotation.Nonnull ProcessPaymentRequest processPaymentRequest, Map<String, String> headers) throws ApiException {
+  private HttpRequest.Builder processPaymentRequestBuilder(@javax.annotation.Nonnull ProcessPaymentRequest processPaymentRequest, @javax.annotation.Nullable String idempotencyKey, Map<String, String> headers) throws ApiException {
     // verify the required parameter 'processPaymentRequest' is set
     if (processPaymentRequest == null) {
       throw new ApiException(400, "Missing the required parameter 'processPaymentRequest' when calling processPayment");
@@ -252,6 +256,9 @@ public class PaymentsApi {
 
     localVarRequestBuilder.uri(URI.create(memberVarBaseUri + localVarPath));
 
+    if (idempotencyKey != null) {
+      localVarRequestBuilder.header("Idempotency-Key", idempotencyKey.toString());
+    }
     localVarRequestBuilder.header("Content-Type", "application/json");
     localVarRequestBuilder.header("Accept", "application/json");
 

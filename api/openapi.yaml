@@ -266,6 +266,19 @@ paths:
       summary: Authorize and process credit card payment, called by shoppinCart.checkout. Internal API
       description: Process payment for a shopping cart using credit card information
       operationId: processPayment
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: >-
+            Makes retries safe. A request with the key and card number of an earlier one gets
+            that request's result again instead of a new authorization; with another card
+            number it gets 422.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+          example: "3f1c2a9e-5b7d-4e2a-9c1f-8d6b0a4e2f10"
       requestBody:
         required: true
         content:
@@ -283,14 +296,30 @@ paths:
       responses:
         '200':
           description: Payment authorized successfully
+          headers:
+            Idempotent-Replayed:
+              description: "`true` when this is the kept result of an earlier request with the same Idempotency-Key"
+              schema:
+                type: boolean
         '400':
-          description: Invalid payment information
+          description: Invalid payment information, or an Idempotency-Key that is empty or longer than 255 characters
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '402':
           description: Payment declined
+          headers:
+            Idempotent-Replayed:
+              description: "`true` when this is the kept result of an earlier request with the same Idempotency-Key"
+              schema:
+                type: boolean
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: The Idempotency-Key was first used with another card number
           content:
             application/json:
               schema:

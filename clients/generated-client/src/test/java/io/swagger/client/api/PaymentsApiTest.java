@@ -46,8 +46,9 @@ public class PaymentsApiTest {
     @Test
     public void processPaymentTest() throws ApiException {
         ProcessPaymentRequest processPaymentRequest = null;
+        String idempotencyKey = null;
         
-        api.processPayment(processPaymentRequest);
+        api.processPayment(processPaymentRequest, idempotencyKey);
         
         // TODO: test validations
     }

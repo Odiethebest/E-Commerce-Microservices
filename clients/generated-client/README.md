@@ -86,8 +86,9 @@ public class PaymentsApiExample {
         // overriding the host and port, timeout, etc.
         PaymentsApi apiInstance = new PaymentsApi(defaultClient);
         ProcessPaymentRequest processPaymentRequest = new ProcessPaymentRequest(); // ProcessPaymentRequest | 
+        String idempotencyKey = "3f1c2a9e-5b7d-4e2a-9c1f-8d6b0a4e2f10"; // String | Makes retries safe. A request with the key and card number of an earlier one gets that request's result again instead of a new authorization; with another card number it gets 422.
         try {
-            apiInstance.processPayment(processPaymentRequest);
+            apiInstance.processPayment(processPaymentRequest, idempotencyKey);
         } catch (ApiException e) {
             System.err.println("Exception when calling PaymentsApi#processPayment");
             System.err.println("Status code: " + e.getCode());

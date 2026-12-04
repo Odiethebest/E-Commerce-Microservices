@@ -57,14 +57,18 @@ public class CreditCardAuthorizerClient implements PaymentAuthorizer {
         return new PaymentsApi(apiClient);
     }
 
+    /**
+     * Retries go out with the same {@code idempotencyKey}, so a retry after a timeout gets the
+     * decision on the request that timed out instead of a second authorization.
+     */
     @Override
-    public Result authorize(String creditCardNumber) {
+    public Result authorize(String creditCardNumber, String idempotencyKey) {
         ProcessPaymentRequest request = new ProcessPaymentRequest().creditCardNumber(creditCardNumber);
 
         int attempt = 1;
         while (true) {
             try {
-                ApiResponse<Void> response = paymentsApi.processPaymentWithHttpInfo(request);
+                ApiResponse<Void> response = paymentsApi.processPaymentWithHttpInfo(request, idempotencyKey);
                 if (response.getStatusCode() == 200) {
                     return Result.APPROVED;
                 }
