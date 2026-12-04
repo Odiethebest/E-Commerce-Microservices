@@ -5,6 +5,7 @@ import com.example.shoppingcart.api.ServiceException;
 import com.example.shoppingcart.external.CartSnapshotStore;
 import com.example.shoppingcart.external.OrderPublisher;
 import com.example.shoppingcart.external.PaymentAuthorizer;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -17,18 +18,34 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
+/**
+ * Cart state and the checkout flow. The failure and concurrency contract is in
+ * docs/runbooks/failure-modes.md.
+ *
+ * <p>Every change to a cart and every checkout of it run under that cart's
+ * lock, so a cart's contents are frozen from the moment its checkout starts:
+ * an item added meanwhile waits, then is rejected with 409 if the checkout
+ * succeeded. Concurrent checkouts of one cart run one at a time, so it is
+ * authorized and published at most once.
+ */
 @Service
 public class ShoppingCartService {
 
     private final Map<Integer, Cart> cartStore = new ConcurrentHashMap<>();
+    private final Map<Integer, Integer> completedCheckouts = new ConcurrentHashMap<>();
+    /**
+     * One lock per cart, kept as long as the cart is. Never remove an entry
+     * while the cart can still be used: a thread already waiting on the removed
+     * lock and a newcomer that creates a fresh one would then run concurrently.
+     */
+    private final Map<Integer, Object> cartLocks = new ConcurrentHashMap<>();
+    private final AtomicInteger cartIdGenerator = new AtomicInteger(0);
+    private final AtomicInteger orderIdGenerator = new AtomicInteger(0);
+
     private final PaymentAuthorizer paymentAuthorizer;
     private final OrderPublisher orderPublisher;
     private final CartSnapshotStore snapshotStore;
     private final ObjectMapper objectMapper;
-    private final AtomicInteger cartIdGenerator = new AtomicInteger(0);
-    private final AtomicInteger orderIdGenerator = new AtomicInteger(0);
-    private final Map<Integer, Integer> completedCheckouts = new ConcurrentHashMap<>();
-    private final Map<Integer, Object> checkoutLocks = new ConcurrentHashMap<>();
 
     public ShoppingCartService(PaymentAuthorizer paymentAuthorizer,
                                OrderPublisher orderPublisher,
@@ -52,38 +69,28 @@ public class ShoppingCartService {
     }
 
     public void addItem(Integer cartId, Integer productId, Integer quantity) {
-        Cart cart = findCart(cartId);
-        if (cart == null) {
-            throw new ServiceException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Cart not found");
+        Cart cart = requireCart(cartId);
+        synchronized (lockFor(cartId)) {
+            if (completedCheckouts.containsKey(cartId)) {
+                throw new ServiceException(HttpStatus.CONFLICT, "INVALID_STATE", "Cart already checked out");
+            }
+            if (productId == null || productId < 1 || quantity == null || quantity < 1) {
+                throw new ServiceException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "product_id and quantity must be >= 1");
+            }
+            cart.addItem(productId, quantity);
+            // Under the lock, so snapshots reach the store in the order the cart changed.
+            snapshotStore.save(cart);
         }
-        if (completedCheckouts.containsKey(cartId)) {
-            throw new ServiceException(HttpStatus.CONFLICT, "INVALID_STATE", "Cart already checked out");
-        }
-        if (productId == null || productId < 1 || quantity == null || quantity < 1) {
-            throw new ServiceException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "product_id and quantity must be >= 1");
-        }
-        cart.addItem(productId, quantity);
-        snapshotStore.save(cart);
     }
 
     public Cart getCart(Integer cartId) {
-        Cart cart = findCart(cartId);
-        if (cart == null) {
-            throw new ServiceException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Cart not found");
-        }
-        return cart;
+        return requireCart(cartId);
     }
 
     public int checkout(Integer cartId, String creditCardNumber) {
-        Cart cart = findCart(cartId);
-        if (cart == null) {
-            throw new ServiceException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Cart not found");
-        }
+        Cart cart = requireCart(cartId);
         if (creditCardNumber == null || creditCardNumber.isBlank()) {
             throw new ServiceException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "credit_card_number is required");
-        }
-        if (cart.getItems().isEmpty()) {
-            throw new ServiceException(HttpStatus.BAD_REQUEST, "INVALID_STATE", "Cart is empty");
         }
 
         Integer existingOrderId = completedCheckouts.get(cartId);
@@ -91,14 +98,16 @@ public class ShoppingCartService {
             return existingOrderId;
         }
 
-        Object checkoutLock = checkoutLocks.computeIfAbsent(cartId, ignored -> new Object());
-        synchronized (checkoutLock) {
-            try {
-                existingOrderId = completedCheckouts.get(cartId);
-                if (existingOrderId != null) {
-                    return existingOrderId;
-                }
+        synchronized (lockFor(cartId)) {
+            existingOrderId = completedCheckouts.get(cartId);
+            if (existingOrderId != null) {
+                return existingOrderId;
+            }
+            if (cart.getItems().isEmpty()) {
+                throw new ServiceException(HttpStatus.BAD_REQUEST, "INVALID_STATE", "Cart is empty");
+            }
 
+            try {
                 PaymentAuthorizer.Result result = paymentAuthorizer.authorize(creditCardNumber);
                 if (result == PaymentAuthorizer.Result.INVALID_FORMAT) {
                     throw new ServiceException(HttpStatus.BAD_REQUEST, "INVALID_FORMAT", "Invalid credit card format");
@@ -108,38 +117,62 @@ public class ShoppingCartService {
                 }
 
                 int orderId = orderIdGenerator.incrementAndGet();
-                Map<String, Object> order = new HashMap<>();
-                order.put("order_id", String.valueOf(orderId));
-
-                List<Map<String, Object>> items = new ArrayList<>();
-                for (Map.Entry<Integer, Integer> entry : cart.getItems().entrySet()) {
-                    Map<String, Object> item = new HashMap<>();
-                    item.put("product_id", entry.getKey());
-                    item.put("quantity", entry.getValue());
-                    items.add(item);
-                }
-                order.put("items", items);
-
-                orderPublisher.publish(objectMapper.writeValueAsString(order));
+                orderPublisher.publish(orderMessage(orderId, cart));
                 completedCheckouts.put(cartId, orderId);
                 return orderId;
             } catch (ServiceException ex) {
                 throw ex;
-            } catch (Exception ex) {
+            } catch (RuntimeException ex) {
                 throw new ServiceException(HttpStatus.INTERNAL_SERVER_ERROR, "ORDER_PROCESSING_FAILED", "Failed to process order");
-            } finally {
-                checkoutLocks.remove(cartId, checkoutLock);
             }
         }
     }
 
-    private Cart findCart(Integer cartId) {
+    private String orderMessage(int orderId, Cart cart) {
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (Map.Entry<Integer, Integer> entry : cart.getItems().entrySet()) {
+            Map<String, Object> item = new HashMap<>();
+            item.put("product_id", entry.getKey());
+            item.put("quantity", entry.getValue());
+            items.add(item);
+        }
+        Map<String, Object> order = new HashMap<>();
+        order.put("order_id", String.valueOf(orderId));
+        order.put("items", items);
+        try {
+            return objectMapper.writeValueAsString(order);
+        } catch (JsonProcessingException ex) {
+            throw new IllegalStateException("Could not serialize order " + orderId, ex);
+        }
+    }
+
+    private Object lockFor(int cartId) {
+        return cartLocks.computeIfAbsent(cartId, ignored -> new Object());
+    }
+
+    private Cart requireCart(Integer cartId) {
+        Cart cart = cartId == null ? null : findCart(cartId);
+        if (cart == null) {
+            throw new ServiceException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Cart not found");
+        }
+        return cart;
+    }
+
+    /**
+     * The in-memory cart, or else its KV snapshot. Two requests that both miss
+     * memory may both load the snapshot; putIfAbsent makes them share one Cart
+     * instance, so neither request's changes land on a copy that is then lost.
+     */
+    private Cart findCart(int cartId) {
         Cart local = cartStore.get(cartId);
         if (local != null) {
             return local;
         }
         Optional<Cart> fromSnapshot = snapshotStore.load(cartId);
-        fromSnapshot.ifPresent(cart -> cartStore.put(cartId, cart));
-        return fromSnapshot.orElse(null);
+        if (fromSnapshot.isEmpty()) {
+            return null;
+        }
+        Cart winner = cartStore.putIfAbsent(cartId, fromSnapshot.get());
+        return winner != null ? winner : fromSnapshot.get();
     }
 }
