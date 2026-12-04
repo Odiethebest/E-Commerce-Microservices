@@ -1,8 +1,9 @@
 package com.example.shoppingcart.service;
 
-import com.example.shoppingcart.Cart;
 import com.example.shoppingcart.api.ServiceException;
+import com.example.shoppingcart.external.CartSnapshot;
 import com.example.shoppingcart.external.CartSnapshotStore;
+import com.example.shoppingcart.external.IdSequence;
 import com.example.shoppingcart.external.OrderPublisher;
 import com.example.shoppingcart.external.PaymentAuthorizer;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -29,7 +30,8 @@ class ShoppingCartServiceTest {
         paymentAuthorizer = new RecordingAuthorizer(PaymentAuthorizer.Result.APPROVED);
         recordingPublisher = new RecordingPublisher();
         publisher = recordingPublisher;
-        service = new ShoppingCartService(paymentAuthorizer, publisher, snapshotStore, new ObjectMapper());
+        service = new ShoppingCartService(paymentAuthorizer, publisher, snapshotStore,
+                IdSequence.counting(), IdSequence.counting(), new ObjectMapper());
     }
 
     @Test
@@ -45,7 +47,8 @@ class ShoppingCartServiceTest {
     @Test
     void checkoutReturns402ForDeclinedPayment() {
         paymentAuthorizer = new RecordingAuthorizer(PaymentAuthorizer.Result.DECLINED);
-        service = new ShoppingCartService(paymentAuthorizer, publisher, snapshotStore, new ObjectMapper());
+        service = new ShoppingCartService(paymentAuthorizer, publisher, snapshotStore,
+                IdSequence.counting(), IdSequence.counting(), new ObjectMapper());
         int cartId = service.createCart(1001);
         service.addItem(cartId, 10, 2);
 
@@ -92,7 +95,8 @@ class ShoppingCartServiceTest {
     @Test
     void checkoutMapsPublishFailureConsistently() {
         publisher = new FailingPublisher();
-        service = new ShoppingCartService(paymentAuthorizer, publisher, snapshotStore, new ObjectMapper());
+        service = new ShoppingCartService(paymentAuthorizer, publisher, snapshotStore,
+                IdSequence.counting(), IdSequence.counting(), new ObjectMapper());
 
         int cartId = service.createCart(1001);
         service.addItem(cartId, 10, 2);
@@ -139,17 +143,17 @@ class ShoppingCartServiceTest {
     }
 
     private static class InMemorySnapshotStore implements CartSnapshotStore {
-        private Cart cart;
+        private CartSnapshot snapshot;
 
         @Override
-        public void save(Cart cart) {
-            this.cart = cart;
+        public void save(CartSnapshot snapshot) {
+            this.snapshot = snapshot;
         }
 
         @Override
-        public Optional<Cart> load(int cartId) {
-            if (cart != null && cart.getCartId() == cartId) {
-                return Optional.of(cart);
+        public Optional<CartSnapshot> load(int cartId) {
+            if (snapshot != null && snapshot.cartId() == cartId) {
+                return Optional.of(snapshot);
             }
             return Optional.empty();
         }

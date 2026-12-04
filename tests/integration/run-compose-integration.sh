@@ -203,7 +203,8 @@ if [[ "${status}" != "200" ]]; then
   exit 1
 fi
 
-# KvCartSnapshotStore logs this once its retries run out (wording since 9b63e3b).
-wait_for_log_pattern "shopping-cart-service" "KV save failed for cart ${cart_id_kv}"
+# With KV unreachable no cart ID can be reserved, so the cart is kept in memory only and never
+# saved (docs/runbooks/failure-modes.md, "Cart and Order IDs"); ShoppingCartService logs this.
+wait_for_log_pattern "shopping-cart-service" "cart ${cart_id_kv} is kept in memory only"
 
 echo "[ok] Compose integration suite passed"

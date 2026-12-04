@@ -1,8 +1,9 @@
 package com.example.shoppingcart.service;
 
-import com.example.shoppingcart.Cart;
 import com.example.shoppingcart.api.ServiceException;
+import com.example.shoppingcart.external.CartSnapshot;
 import com.example.shoppingcart.external.CartSnapshotStore;
+import com.example.shoppingcart.external.IdSequence;
 import com.example.shoppingcart.external.OrderPublisher;
 import com.example.shoppingcart.external.PaymentAuthorizer;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -14,6 +15,7 @@ import org.springframework.http.HttpStatus;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -46,7 +48,8 @@ class ShoppingCartServiceConcurrencyTest {
 
     @BeforeEach
     void setUp() {
-        service = new ShoppingCartService(authorizer, publisher, new NoSnapshots(), objectMapper);
+        service = new ShoppingCartService(authorizer, publisher, new NoSnapshots(),
+                IdSequence.counting(), IdSequence.counting(), objectMapper);
     }
 
     @AfterEach
@@ -144,8 +147,9 @@ class ShoppingCartServiceConcurrencyTest {
     @Test
     void twoRequestsThatLoadTheSameCartFromKvBothKeepTheirItems() throws Exception {
         // Each load returns a fresh copy, as a KV read does, and the two loads overlap.
-        OverlappingSnapshots snapshots = new OverlappingSnapshots(new Cart(7, 1001));
-        service = new ShoppingCartService(authorizer, publisher, snapshots, objectMapper);
+        OverlappingSnapshots snapshots = new OverlappingSnapshots(new CartSnapshot(7, 1001, Map.of(), null));
+        service = new ShoppingCartService(authorizer, publisher, snapshots,
+                IdSequence.counting(), IdSequence.counting(), objectMapper);
 
         Attempt<Void> first = startAddItem(7, 10);
         Attempt<Void> second = startAddItem(7, 11);
@@ -353,39 +357,38 @@ class ShoppingCartServiceConcurrencyTest {
         }
     }
 
-    /** Holds two loads until both have started, then gives each its own copy. */
+    /** Holds two loads until both have started, then lets both go on. */
     private static final class OverlappingSnapshots implements CartSnapshotStore {
-        private final Cart stored;
+        private final CartSnapshot stored;
         private final java.util.concurrent.CyclicBarrier bothLoading = new java.util.concurrent.CyclicBarrier(2);
 
-        OverlappingSnapshots(Cart stored) {
+        OverlappingSnapshots(CartSnapshot stored) {
             this.stored = stored;
         }
 
         @Override
-        public void save(Cart cart) {
+        public void save(CartSnapshot snapshot) {
         }
 
         @Override
-        public Optional<Cart> load(int cartId) {
+        public Optional<CartSnapshot> load(int cartId) {
             try {
                 bothLoading.await(TIMEOUT_MS, TimeUnit.MILLISECONDS);
             } catch (Exception ex) {
                 // Only one load happened: nothing raced, nothing to wait for.
             }
-            Cart copy = new Cart(stored.getCartId(), stored.getCustomerId());
-            copy.setItems(stored.getItems());
-            return Optional.of(copy);
+            // Each load then builds its own Cart from the snapshot, as a KV read does.
+            return Optional.of(stored);
         }
     }
 
     private static final class NoSnapshots implements CartSnapshotStore {
         @Override
-        public void save(Cart cart) {
+        public void save(CartSnapshot snapshot) {
         }
 
         @Override
-        public Optional<Cart> load(int cartId) {
+        public Optional<CartSnapshot> load(int cartId) {
             return Optional.empty();
         }
     }

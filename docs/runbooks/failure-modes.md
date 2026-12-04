@@ -42,6 +42,7 @@ KV snapshot persistence is optional and non-blocking.
 - Checkout is idempotent per cart.
 - Repeated successful checkout requests for the same cart return the same `orderId`.
 - Order publish is executed exactly once per successfully checked-out cart.
+- With KV enabled this also holds across restarts: a successful checkout saves the order ID in the cart's snapshot, so a cart loaded from KV after a restart returns that order ID on checkout and rejects `addItem` with `409`. The save is best effort: if KV is unreachable at that moment, a restart before the next successful save loses the checkout state.
 
 ## Concurrency Contract
 
@@ -53,6 +54,19 @@ KV snapshot persistence is optional and non-blocking.
 
 - shopping-cart-service declares `warehouse_queue` (durable, not exclusive, not auto-deleted, no arguments) when it first connects to RabbitMQ, exactly as warehouse-consumer does. An order published before the consumer first starts is queued, not dropped.
 - Publishing is mandatory: if the broker still cannot route an order, it returns it, and checkout fails with `503 ORDER_PUBLISH_FAILED` instead of reporting an order that was never queued.
+
+## Cart and Order IDs
+
+Without KV, carts live only in memory, and cart and order IDs start again at 1 when the service restarts.
+
+With KV enabled, carts outlive a restart, so IDs must too:
+
+- IDs come from blocks reserved in KV before use: `id-high-water:cart` and `id-high-water:order` hold the highest ID any run has reserved. A restarted service starts above it, so a new cart never gets the ID, and so the snapshot, of a cart already in KV. Up to one block of IDs is skipped at each restart.
+- If KV has no `id-high-water:cart` yet but holds carts saved by an earlier release, which numbered carts from 1 at every start, the first block starts above the highest `cart:<id>` found. This assumes those IDs have no gaps.
+- If no ID can be reserved because KV is unreachable, cart creation still succeeds: the cart gets a random ID of 2^30 or more, a range reserved IDs never reach, and is kept in memory only. It is never saved to KV, so it cannot overwrite or be mistaken for a saved cart, and it is lost on restart. The service logs `cart <id> is kept in memory only`. An order ID that cannot be reserved is drawn from the same range.
+- After a failed reservation the service waits `app.kv.id-reservation-retry-delay-ms` (default `5000`) before calling KV for IDs again; carts created meanwhile are memory-only.
+- `app.kv.id-block-size` (default `100`) sets how many IDs one KV write reserves.
+- kv-node has no compare-and-set, so two instances reserving at the same moment could get the same block. This assumes a single shopping-cart-service instance, which is how it is deployed.
 
 ## External Call Resilience Boundaries
 
@@ -72,4 +86,4 @@ Retries are applied only to transient failures (network/5xx/transport-level erro
 - Retry max attempts: `app.kv.retry.max-attempts` (default `2`)
 - Retry backoff: `app.kv.retry.initial-backoff-ms` .. `app.kv.retry.max-backoff-ms` (defaults `50..250`)
 
-KV persistence/read failures do not fail cart API requests; behavior degrades to in-memory cart state.
+KV persistence/read failures do not fail cart API requests; behavior degrades to in-memory cart state. A cart created while KV is unreachable stays memory-only for good (see Cart and Order IDs).

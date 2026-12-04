@@ -1,12 +1,14 @@
 package com.example.shoppingcart.external;
 
-import com.example.shoppingcart.Cart;
-
 import java.util.Optional;
 
+/**
+ * Optional, best-effort cart persistence: neither method throws when the store is unreachable.
+ * docs/runbooks/failure-modes.md has the contract.
+ */
 public interface CartSnapshotStore {
 
-    void save(Cart cart);
+    void save(CartSnapshot snapshot);
 
-    Optional<Cart> load(int cartId);
+    Optional<CartSnapshot> load(int cartId);
 }
