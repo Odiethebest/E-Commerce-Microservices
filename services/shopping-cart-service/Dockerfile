@@ -9,7 +9,7 @@ RUN mvn -f clients/generated-client/pom.xml -DskipTests install
 COPY services/shopping-cart-service ./services/shopping-cart-service
 RUN mvn -f services/shopping-cart-service/pom.xml clean package -DskipTests
 
-FROM eclipse-temurin:17-jre-alpine
+FROM eclipse-temurin:17-jre
 WORKDIR /app
 
 COPY --from=build /workspace/services/shopping-cart-service/target/shopping-cart-service-0.0.1-SNAPSHOT.jar app.jar
