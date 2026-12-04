@@ -22,6 +22,7 @@
 - Repeated `POST /shopping-carts/{cartId}/checkout` on the same already-successful cart returns the same `orderId`.
 - Order publish is executed once per cart checkout.
 - Adding new items after checkout returns `409 INVALID_STATE`.
+- A checkout retried while its payment has no final answer sends the same `Idempotency-Key`, so the card is not charged twice; with KV enabled the key is in the cart's snapshot and outlives a restart (docs/runbooks/failure-modes.md, "Payment idempotency").
 
 ## Configuration
 

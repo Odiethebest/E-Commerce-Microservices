@@ -147,7 +147,7 @@ class ShoppingCartServiceConcurrencyTest {
     @Test
     void twoRequestsThatLoadTheSameCartFromKvBothKeepTheirItems() throws Exception {
         // Each load returns a fresh copy, as a KV read does, and the two loads overlap.
-        OverlappingSnapshots snapshots = new OverlappingSnapshots(new CartSnapshot(7, 1001, Map.of(), null));
+        OverlappingSnapshots snapshots = new OverlappingSnapshots(new CartSnapshot(7, 1001, Map.of(), null, null));
         service = new ShoppingCartService(authorizer, publisher, snapshots,
                 IdSequence.counting(), IdSequence.counting(), objectMapper);
 

@@ -1,7 +1,11 @@
 package com.cs6650.creditcard.service;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,7 +26,7 @@ class IdempotencyStoreTest {
     private final AtomicInteger decisions = new AtomicInteger();
 
     private IdempotencyStore store(Duration ttl, int maxEntries) {
-        return new IdempotencyStore(ttl, maxEntries, clock::get);
+        return new IdempotencyStore(ttl, maxEntries, clock::get, null);
     }
 
     /** Approves the first payment it sees, declines every later one. */
@@ -62,7 +66,7 @@ class IdempotencyStoreTest {
         IdempotencyStore store = store(Duration.ofMinutes(10), 10);
         store.decide("k", "card", this::decide);
 
-        clock.addAndGet(Duration.ofMinutes(10).toNanos() - 1);
+        clock.addAndGet(Duration.ofMinutes(10).toMillis() - 1);
         assertThat(store.decide("k", "card", this::decide).replayed()).isTrue();
 
         clock.addAndGet(1);
@@ -120,6 +124,68 @@ class IdempotencyStoreTest {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    @Test
+    void aDecisionOutlivesARestart(@TempDir Path dir) throws IOException {
+        IdempotencyStore before = journaled(dir);
+        assertThat(before.decide("k", "card", this::decide)).isEqualTo(new IdempotencyStore.Decision(true, false));
+        before.destroy();
+
+        IdempotencyStore after = journaled(dir);
+
+        assertThat(after.decide("k", "card", this::decide)).isEqualTo(new IdempotencyStore.Decision(true, true));
+        assertThat(decisions).hasValue(1);
+    }
+
+    @Test
+    void aDecisionOutlivesACrash(@TempDir Path dir) throws IOException {
+        journaled(dir).decide("k", "card", this::decide);
+
+        assertThat(journaled(dir).decide("k", "card", this::decide).replayed()).isTrue();
+        assertThat(decisions).hasValue(1);
+    }
+
+    @Test
+    void aKeyReusedWithAnotherCardAfterARestartIsRejected(@TempDir Path dir) throws IOException {
+        journaled(dir).decide("k", "card-1", this::decide);
+
+        IdempotencyStore after = journaled(dir);
+
+        assertThatThrownBy(() -> after.decide("k", "card-2", this::decide))
+                .isInstanceOf(IdempotencyStore.KeyReusedException.class);
+        assertThat(decisions).hasValue(1);
+    }
+
+    @Test
+    void aRestartDoesNotBringBackAKeyPastItsTimeToLive(@TempDir Path dir) throws IOException {
+        journaled(dir).decide("k", "card", this::decide);
+        clock.addAndGet(Duration.ofHours(1).toMillis());
+
+        IdempotencyStore after = journaled(dir);
+
+        assertThat(after.size()).isZero();
+        assertThat(after.decide("k", "card", this::decide)).isEqualTo(new IdempotencyStore.Decision(false, false));
+    }
+
+    @Test
+    void aDecisionThatCannotBeWrittenIsNotAnsweredAndIsForgotten(@TempDir Path dir) throws IOException {
+        IdempotencyJournal journal = journal(dir);
+        IdempotencyStore store = new IdempotencyStore(Duration.ofHours(1), 10, clock::get, journal);
+        journal.close(); // From here on every write fails, as on a full or broken disk.
+
+        assertThatThrownBy(() -> store.decide("k", "card", this::decide)).isInstanceOf(UncheckedIOException.class);
+
+        assertThat(store.size()).isZero();
+        assertThat(journaled(dir).size()).isZero();
+    }
+
+    private IdempotencyStore journaled(Path dir) throws IOException {
+        return new IdempotencyStore(Duration.ofHours(1), 10, clock::get, journal(dir));
+    }
+
+    private IdempotencyJournal journal(Path dir) throws IOException {
+        return IdempotencyJournal.open(dir.resolve("idempotency.journal"), Duration.ofHours(1), 10, clock::get);
     }
 
     private static void await(CountDownLatch latch) {

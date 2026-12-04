@@ -46,7 +46,8 @@ import java.util.concurrent.ThreadLocalRandom;
  *
  * <p>A cart's payment is authorized with an idempotency key that stays the same until the
  * authorizer gives a final answer, so retrying a checkout whose payment outcome is unknown
- * never charges twice.
+ * never charges twice. With KV enabled the key is in the cart's snapshot before the authorizer
+ * hears of it, so this holds across a restart too.
  */
 @Service
 public class ShoppingCartService {
@@ -93,7 +94,7 @@ public class ShoppingCartService {
         if (reserved.isPresent()) {
             Cart cart = new Cart(reserved.getAsInt(), customerId);
             cartStore.put(cart.getCartId(), cart);
-            saveSnapshot(cart, null);
+            saveSnapshot(cart);
             return cart.getCartId();
         }
         while (true) {
@@ -117,7 +118,7 @@ public class ShoppingCartService {
             }
             cart.addItem(productId, quantity);
             // Under the lock, so snapshots reach the store in the order the cart changed.
-            saveSnapshot(cart, null);
+            saveSnapshot(cart);
         }
     }
 
@@ -150,25 +151,38 @@ public class ShoppingCartService {
             openPaymentAttempts.remove(cartId);
             // So the cart is still checked out after a restart. Best effort, like every snapshot:
             // the order is already placed whatever happens here.
-            saveSnapshot(cart, orderId);
+            saveSnapshot(cart);
             return orderId;
         }
     }
 
     private int authorizeAndPublish(Cart cart, String creditCardNumber) {
         try {
-            PaymentAttempt attempt = paymentAttemptFor(cart.getCartId(), creditCardNumber);
+            String card = fingerprint(creditCardNumber);
+            PaymentAttempt attempt = paymentAttemptFor(cart, card);
             PaymentAuthorizer.Result result = paymentAuthorizer.authorize(creditCardNumber, attempt.idempotencyKey());
+            if (result == PaymentAuthorizer.Result.KEY_REUSED) {
+                // The authorizer holds the key for another card, so the attempt came from a
+                // snapshot, which does not keep the card, and this checkout is with a new card:
+                // a new payment, as a change of card was before the restart.
+                attempt = startPaymentAttempt(cart, card);
+                result = paymentAuthorizer.authorize(creditCardNumber, attempt.idempotencyKey());
+            }
             if (result == PaymentAuthorizer.Result.INVALID_FORMAT) {
-                openPaymentAttempts.remove(cart.getCartId());
+                closePaymentAttempt(cart);
                 throw new ServiceException(HttpStatus.BAD_REQUEST, "INVALID_FORMAT", "Invalid credit card format");
             }
             if (result == PaymentAuthorizer.Result.DECLINED) {
-                openPaymentAttempts.remove(cart.getCartId());
+                closePaymentAttempt(cart);
                 throw new ServiceException(HttpStatus.PAYMENT_REQUIRED, "DECLINED", "Payment declined");
             }
-            // Approved. Until the order is published the attempt stays open: if publishing
-            // fails, the next checkout gets this approval again instead of a second charge.
+            if (result != PaymentAuthorizer.Result.APPROVED) {
+                throw new IllegalStateException("The authorizer took a new idempotency key for a reused one");
+            }
+            // Approved, so the authorizer now holds the key with this card. Until the order is
+            // published the attempt stays open: if publishing fails, the next checkout gets this
+            // approval again instead of a second charge.
+            openPaymentAttempts.put(cart.getCartId(), new PaymentAttempt(attempt.idempotencyKey(), card));
 
             int orderId = orderIds.next().orElseGet(ShoppingCartService::memoryOnlyId);
             orderPublisher.publish(orderMessage(orderId, cart));
@@ -200,20 +214,32 @@ public class ShoppingCartService {
 
     /**
      * The payment attempt a checkout makes, under the cart's lock. It continues the cart's open
-     * attempt, if the card is the same: that attempt may have been authorized without this
-     * service hearing of it (the authorizer timed out) or without the order being published, and
-     * its key makes the authorizer answer with that decision instead of charging again. Otherwise,
-     * a new attempt with a new key.
+     * attempt if the card is the same, or may be: that attempt may have been authorized without
+     * this service hearing of it (the authorizer timed out) or without the order being published,
+     * and its key makes the authorizer answer with that decision instead of charging again. An
+     * attempt restored from a snapshot has no card on record until the authorizer answers; if the
+     * card is another, the authorizer says so ({@code KEY_REUSED}). Otherwise, a new attempt.
      */
-    private PaymentAttempt paymentAttemptFor(int cartId, String creditCardNumber) {
-        String card = fingerprint(creditCardNumber);
-        PaymentAttempt open = openPaymentAttempts.get(cartId);
-        if (open != null && open.cardFingerprint().equals(card)) {
+    private PaymentAttempt paymentAttemptFor(Cart cart, String card) {
+        PaymentAttempt open = openPaymentAttempts.get(cart.getCartId());
+        if (open != null && (open.cardFingerprint() == null || open.cardFingerprint().equals(card))) {
             return open;
         }
+        return startPaymentAttempt(cart, card);
+    }
+
+    /** A new attempt with a new key, saved before the authorizer hears of the key. */
+    private PaymentAttempt startPaymentAttempt(Cart cart, String card) {
         PaymentAttempt attempt = new PaymentAttempt(UUID.randomUUID().toString(), card);
-        openPaymentAttempts.put(cartId, attempt);
+        openPaymentAttempts.put(cart.getCartId(), attempt);
+        saveSnapshot(cart);
         return attempt;
+    }
+
+    /** After a final answer: the next checkout is a new payment, after a restart too. */
+    private void closePaymentAttempt(Cart cart) {
+        openPaymentAttempts.remove(cart.getCartId());
+        saveSnapshot(cart);
     }
 
     /** Identifies the card without keeping its number. */
@@ -227,13 +253,19 @@ public class ShoppingCartService {
         }
     }
 
+    /** {@code cardFingerprint} is null for an attempt restored from a snapshot, which does not keep the card. */
     private record PaymentAttempt(String idempotencyKey, String cardFingerprint) {
     }
 
-    private void saveSnapshot(Cart cart, Integer orderId) {
-        if (!isMemoryOnly(cart.getCartId())) {
-            snapshotStore.save(CartSnapshot.of(cart, orderId));
+    /** The cart's whole state: its contents, its order ID once checked out, its open payment's key until then. */
+    private void saveSnapshot(Cart cart) {
+        int cartId = cart.getCartId();
+        if (isMemoryOnly(cartId)) {
+            return;
         }
+        Integer orderId = completedCheckouts.get(cartId);
+        PaymentAttempt open = orderId == null ? openPaymentAttempts.get(cartId) : null;
+        snapshotStore.save(CartSnapshot.of(cart, orderId, open == null ? null : open.idempotencyKey()));
     }
 
     private static boolean isMemoryOnly(int id) {
@@ -261,27 +293,36 @@ public class ShoppingCartService {
     }
 
     /**
-     * The in-memory cart, or else its KV snapshot. Two requests that both miss
-     * memory may both load the snapshot; putIfAbsent makes them share one Cart
-     * instance, so neither request's changes land on a copy that is then lost.
+     * The in-memory cart, or else its KV snapshot. Two requests that both miss memory may both
+     * load the snapshot. Under the cart's lock, the first makes its snapshot the cart, checkout
+     * state included, and the other gets that same Cart: neither request's changes land on a copy
+     * that is then lost, and a checkout that ran in between is not undone by the older snapshot.
      */
     private Cart findCart(int cartId) {
         Cart local = cartStore.get(cartId);
         if (local != null || isMemoryOnly(cartId)) {
             return local;
         }
-        Optional<CartSnapshot> snapshot = snapshotStore.load(cartId);
-        if (snapshot.isEmpty()) {
+        Optional<CartSnapshot> loaded = snapshotStore.load(cartId);
+        if (loaded.isEmpty()) {
             return null;
         }
-        Integer orderId = snapshot.get().orderId();
-        if (orderId != null) {
-            // Before the cart is visible in memory, so no request can find it there and
-            // check it out again.
-            completedCheckouts.putIfAbsent(cartId, orderId);
+        synchronized (lockFor(cartId)) {
+            Cart winner = cartStore.get(cartId);
+            if (winner != null) {
+                return winner;
+            }
+            CartSnapshot snapshot = loaded.get();
+            // Before the cart is visible in memory, so no request finds it there without its
+            // checkout state: checked out again, or paid for under a new key.
+            if (snapshot.orderId() != null) {
+                completedCheckouts.put(cartId, snapshot.orderId());
+            } else if (snapshot.paymentIdempotencyKey() != null) {
+                openPaymentAttempts.put(cartId, new PaymentAttempt(snapshot.paymentIdempotencyKey(), null));
+            }
+            Cart cart = snapshot.toCart();
+            cartStore.put(cartId, cart);
+            return cart;
         }
-        Cart loaded = snapshot.get().toCart();
-        Cart winner = cartStore.putIfAbsent(cartId, loaded);
-        return winner != null ? winner : loaded;
     }
 }
