@@ -249,8 +249,6 @@ Brief lineage and acknowledgements: CS6650, Prof. Mishra, and the original team 
 
 To see more of my work, click: [odieyang.com/work](https://odieyang.com/work)
 
-LinkedIn: [Ziqi Yang](https://www.linkedin.com/in/ziqi-y-747530316/)
-
 ---
 
 ## License
