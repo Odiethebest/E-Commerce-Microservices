@@ -178,16 +178,18 @@ run_test() {
   mkdir -p "${result_dir}"
   log "START ${config} wr${label}% (${DURATION_SECONDS}s, ${THREADS} threads)"
 
-  RESULT_DIR="${result_dir}" \
-  MODE="${mode}" \
-  WRITE_RATIO="${ratio}" \
-  THREADS="${THREADS}" \
-  DURATION_SECONDS="${DURATION_SECONDS}" \
-  KEY_SPACE="${KEY_SPACE}" \
-    "${APP_DIR}/run-load-test.sh" && \
-  mv "${raw}" "${final}" && \
-  log "DONE  ${config} wr${label}% -> ${final}" || \
-  log "FAIL  ${config} wr${label}%"
+  if RESULT_DIR="${result_dir}" \
+    MODE="${mode}" \
+    WRITE_RATIO="${ratio}" \
+    THREADS="${THREADS}" \
+    DURATION_SECONDS="${DURATION_SECONDS}" \
+    KEY_SPACE="${KEY_SPACE}" \
+    "${APP_DIR}/run-load-test.sh" &&
+    mv "${raw}" "${final}"; then
+    log "DONE  ${config} wr${label}% -> ${final}"
+  else
+    log "FAIL  ${config} wr${label}%"
+  fi
 }
 
 log "=== remote-runner started ==="

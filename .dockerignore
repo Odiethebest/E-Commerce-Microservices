@@ -1,0 +1,7 @@
+# Build context for images built from the repo root (kv-node, shopping-cart-service).
+# Every image compiles inside Docker, so host build output must not leak in.
+**/target/
+.git/
+.idea/
+**/*.iml
+infra/terraform/.terraform/

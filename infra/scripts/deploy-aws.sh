@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# The ssh commands and heredocs below are expanded locally on purpose: they write this
+# script's configuration (APP_DIR, SSH_USER, MODE, ...) into files on the remote hosts.
+# Values that must expand on the remote side are escaped as \${...}.
+# shellcheck disable=SC2029,SC2087
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
