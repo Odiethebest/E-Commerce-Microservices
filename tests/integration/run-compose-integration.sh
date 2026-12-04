@@ -111,6 +111,24 @@ wait_for_log_pattern() {
   done
 }
 
+# Sets RESPONSE_STATUS, and RESPONSE_REPLAYED to whether the answer was marked Idempotent-Replayed.
+authorize_with_key() {
+  local key="$1"
+  local headers_file
+  headers_file="$(mktemp)"
+  RESPONSE_STATUS="$(curl -sS -o /dev/null -D "${headers_file}" -w "%{http_code}" -X POST \
+    "http://localhost:8082/credit-card-authorizer/authorize" \
+    -H "Content-Type: application/json" \
+    -H "Idempotency-Key: ${key}" \
+    -d '{"credit_card_number":"1234-5678-9012-3456"}')"
+  if grep -qi '^Idempotent-Replayed: *true' "${headers_file}"; then
+    RESPONSE_REPLAYED=true
+  else
+    RESPONSE_REPLAYED=false
+  fi
+  rm -f "${headers_file}"
+}
+
 wait_for_queue_consumption() {
   local max_seconds="${1:-60}"
   local started
@@ -172,6 +190,27 @@ echo "[ok] checkout succeeded"
 
 wait_for_log_pattern "credit-card-authorizer" "event=authorize_request"
 wait_for_queue_consumption 60
+
+echo "[step] Verifying a decision on an Idempotency-Key outlives a restart of credit-card-authorizer"
+idempotency_key="integration-$(date +%s)-$$"
+authorize_with_key "${idempotency_key}"
+if [[ "${RESPONSE_STATUS}" != "200" || "${RESPONSE_REPLAYED}" != "false" ]]; then
+  echo "[error] authorize with a new key: HTTP ${RESPONSE_STATUS}, replayed=${RESPONSE_REPLAYED}" >&2
+  exit 1
+fi
+
+# A new container on the same volume, now declining everything: a 200 can only be the approval
+# kept in the journal (docs/runbooks/failure-modes.md, "Payment idempotency").
+CREDIT_CARD_APPROVAL_RATE=0.0 \
+compose up -d --no-deps --force-recreate credit-card-authorizer
+wait_for_http "credit-card-authorizer (recreated)" "http://localhost:8082/health"
+
+authorize_with_key "${idempotency_key}"
+if [[ "${RESPONSE_STATUS}" != "200" || "${RESPONSE_REPLAYED}" != "true" ]]; then
+  echo "[error] after the restart the key's approval was not replayed: HTTP ${RESPONSE_STATUS}, replayed=${RESPONSE_REPLAYED}" >&2
+  exit 1
+fi
+echo "[ok] the approval was replayed after the restart"
 
 echo "[step] Verifying KV fallback when KV is enabled but unavailable"
 APP_KV_ENABLED=true \

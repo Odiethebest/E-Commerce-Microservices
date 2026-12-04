@@ -24,9 +24,13 @@ services:
     environment:
       SERVER_PORT: 8082
       CREDIT_CARD_APPROVAL_RATE: ${CREDIT_CARD_APPROVAL_RATE:-0.9}
+      # Idempotency-Key decisions outlive a restart (docs/runbooks/failure-modes.md).
+      CREDIT_CARD_IDEMPOTENCY_JOURNAL: /var/lib/credit-card-authorizer/idempotency.journal
       APP_AUTH_ENABLED: ${APP_AUTH_ENABLED:-false}
       APP_AUTH_API_KEY: ${APP_AUTH_API_KEY:-}
       APP_AUTH_JWT_SECRET: ${APP_AUTH_JWT_SECRET:-}
+    volumes:
+      - credit-card-authorizer-data:/var/lib/credit-card-authorizer
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8082/health >/dev/null 2>&1 || exit 1"]
       interval: 15s
@@ -104,3 +108,4 @@ services:
 
 volumes:
   rabbitmq-data:
+  credit-card-authorizer-data:
