@@ -48,7 +48,7 @@ KV snapshot persistence is optional and non-blocking.
 
 - Checkouts of one cart run one at a time, so a cart is authorized and its order published at most once, including when several clients retry after a failed attempt.
 - A cart's contents are frozen from the moment its checkout starts. An `addItem` that arrives meanwhile waits; it then fails with `409 INVALID_STATE` if the checkout succeeded, or applies if the checkout failed. An accepted item is therefore always in the published order.
-- Two requests that load the same cart from the KV snapshot at once share one in-memory cart, so neither request's change is lost.
+- Two requests that load the same cart from the KV snapshot at once share one in-memory cart, so neither request's change is lost. The first to take the cart's lock makes the cart from its snapshot; the other uses that cart and drops its own read, so a checkout that ran in between is not undone by the older snapshot.
 
 ## Order Queue
 
@@ -87,9 +87,18 @@ A retry must not charge twice when the first request reached the authorizer but 
 - A later checkout of the same cart, with the same card, reuses the key while the attempt has no final answer: after `503 CCA_UNAVAILABLE`, or after `503 ORDER_PUBLISH_FAILED` following an approval. The authorizer then answers with its earlier decision instead of authorizing again.
 - After a final answer (`402 DECLINED`, `400 INVALID_FORMAT`) or a successful checkout, the next checkout of the cart is a new payment with a new key. So is a checkout with another card.
 - credit-card-authorizer keeps the decision for each key and answers a repeat of the key and card number with it, marked `Idempotent-Replayed: true`. It does not authorize again. Requests with the same key that arrive together are decided once. A key reused with another card number gets `422 IDEMPOTENCY_KEY_REUSED`; an empty key, or one longer than 255 characters, gets `400 INVALID_FORMAT`. A request without the header is authorized every time, as before.
-- Keys are kept in the authorizer's memory for `app.credit-card.idempotency.ttl` (default `PT24H`), at most `app.credit-card.idempotency.max-entries` (default `20000`, oldest dropped first).
+- The authorizer keeps a key for `app.credit-card.idempotency.ttl` (default `PT24H`), at most `app.credit-card.idempotency.max-entries` keys (default `20000`, oldest dropped first).
 
-Limits: neither side keeps keys across a restart. If the authorizer restarts, or the shopping-cart service restarts while a payment's outcome is unknown, the next attempt is a new authorization. The payment request carries no amount, so a replayed approval also covers items added to the cart after it; if the request ever carries an amount, the amount must be part of what a key is checked against.
+Across restarts:
+
+- shopping-cart-service, with KV enabled, saves the open attempt's key in the cart's snapshot before the authorizer hears of it, and removes it after a final answer. A checkout after a restart reuses the key, so it gets the authorizer's earlier decision too.
+- The snapshot does not keep the card: card numbers are few enough that a hash of one is easy to reverse by guessing, and KV is shared. So after a restart the service sends the key with whatever card the checkout brings. If the authorizer answers `422 IDEMPOTENCY_KEY_REUSED`, the card is another one, and the service starts a new payment with a new key, as it would for a change of card before the restart. Until the authorizer has answered, the restored key stays open for any card.
+- credit-card-authorizer, with `app.credit-card.idempotency.journal` set (env `CREDIT_CARD_IDEMPOTENCY_JOURNAL`), appends each decision to that file and forces it to disk before answering, and loads the file at startup. deploy/docker-compose.yml keeps the file on the `credit-card-authorizer-data` volume, so a recreated container keeps it too; `docker compose down -v` deletes it.
+- If the authorizer cannot write a decision, it answers `500 INTERNAL_ERROR` and forgets the decision. No client saw that decision, so the retry, which shopping-cart-service sends with the same key, is decided afresh. A journal that cannot be opened at startup stops the authorizer from starting.
+- A record cut short by a crash is skipped at startup, with a warning; the records after it still load. The file is rewritten with only live records at startup, and whenever it holds `max-entries` records that are no longer live.
+- The journal holds a SHA-256 of each card number, which, like any unkeyed hash of a card number, is easy to reverse by guessing. Treat its volume as card data.
+
+Limits: saving the key is best effort, like every snapshot; if KV is unreachable when a payment starts, a restart before the next successful save loses the key, and the next attempt is a new authorization. Without KV, or without a journal, that side keeps keys in memory only, as before. A key is dropped when the cart's payment changes card, so a checkout that goes back to the first card after another is a new authorization. The payment request carries no amount, so a replayed approval also covers items added to the cart after it; if the request ever carries an amount, the amount must be part of what a key is checked against.
 
 ### KV snapshot store (optional)
 
