@@ -80,6 +80,10 @@ public class CreditCardAuthorizerClient implements PaymentAuthorizer {
                 if (ex.getCode() == 402) {
                     return Result.DECLINED;
                 }
+                if (ex.getCode() == 422) {
+                    // IDEMPOTENCY_KEY_REUSED: a final answer about the key, so not retried.
+                    return Result.KEY_REUSED;
+                }
                 if (shouldRetry(ex, attempt)) {
                     sleepBeforeRetry(attempt);
                     attempt++;

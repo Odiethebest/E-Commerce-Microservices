@@ -5,7 +5,9 @@ public interface PaymentAuthorizer {
     enum Result {
         APPROVED,
         DECLINED,
-        INVALID_FORMAT
+        INVALID_FORMAT,
+        /** The authorizer already holds the idempotency key for a payment with another card. */
+        KEY_REUSED
     }
 
     /**

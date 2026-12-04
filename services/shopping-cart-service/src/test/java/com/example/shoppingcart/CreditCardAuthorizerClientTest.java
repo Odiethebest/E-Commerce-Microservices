@@ -46,6 +46,17 @@ class CreditCardAuthorizerClientTest {
     }
 
     @Test
+    void aKeyTheAuthorizerHoldsForAnotherCardIsReportedWithoutRetrying() {
+        StubPaymentsApi paymentsApi = new StubPaymentsApi();
+        paymentsApi.enqueueException(new ApiException(422, "IDEMPOTENCY_KEY_REUSED"));
+
+        CreditCardAuthorizerClient client = new CreditCardAuthorizerClient(paymentsApi, 3, 0, 0);
+
+        assertEquals(PaymentAuthorizer.Result.KEY_REUSED, client.authorize("1234-5678-9012-3456", "key-1"));
+        assertEquals(1, paymentsApi.calls());
+    }
+
+    @Test
     void throwsServiceUnavailableAfterRetryExhausted() {
         StubPaymentsApi paymentsApi = new StubPaymentsApi();
         paymentsApi.enqueueException(new ApiException(503, "temporary error"));
