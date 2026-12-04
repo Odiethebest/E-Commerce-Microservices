@@ -5,3 +5,13 @@
 .idea/
 **/*.iml
 infra/terraform/.terraform/
+
+# Secrets and local state: never send them to the Docker daemon, even into a
+# build stage that the final image doesn't keep (kv-node builds from the repo root).
+infra/key
+**/*.pem
+**/*.tfvars
+**/*.tfstate
+**/*.tfstate.*
+**/.env
+.claude/
