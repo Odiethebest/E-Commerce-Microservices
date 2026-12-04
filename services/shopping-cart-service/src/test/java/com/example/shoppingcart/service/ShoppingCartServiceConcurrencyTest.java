@@ -3,6 +3,7 @@ package com.example.shoppingcart.service;
 import com.example.shoppingcart.api.ServiceException;
 import com.example.shoppingcart.external.CartSnapshot;
 import com.example.shoppingcart.external.CartSnapshotStore;
+import com.example.shoppingcart.external.IdSequence;
 import com.example.shoppingcart.external.OrderPublisher;
 import com.example.shoppingcart.external.PaymentAuthorizer;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -47,7 +48,8 @@ class ShoppingCartServiceConcurrencyTest {
 
     @BeforeEach
     void setUp() {
-        service = new ShoppingCartService(authorizer, publisher, new NoSnapshots(), objectMapper);
+        service = new ShoppingCartService(authorizer, publisher, new NoSnapshots(),
+                IdSequence.counting(), IdSequence.counting(), objectMapper);
     }
 
     @AfterEach
@@ -146,7 +148,8 @@ class ShoppingCartServiceConcurrencyTest {
     void twoRequestsThatLoadTheSameCartFromKvBothKeepTheirItems() throws Exception {
         // Each load returns a fresh copy, as a KV read does, and the two loads overlap.
         OverlappingSnapshots snapshots = new OverlappingSnapshots(new CartSnapshot(7, 1001, Map.of(), null));
-        service = new ShoppingCartService(authorizer, publisher, snapshots, objectMapper);
+        service = new ShoppingCartService(authorizer, publisher, snapshots,
+                IdSequence.counting(), IdSequence.counting(), objectMapper);
 
         Attempt<Void> first = startAddItem(7, 10);
         Attempt<Void> second = startAddItem(7, 11);
