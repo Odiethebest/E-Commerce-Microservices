@@ -36,7 +36,7 @@ class ShoppingCartServiceRestartTest {
     private final List<String> published = new ArrayList<>();
 
     private ShoppingCartService start() {
-        PaymentAuthorizer authorizer = card -> {
+        PaymentAuthorizer authorizer = (card, idempotencyKey) -> {
             authorizations.incrementAndGet();
             return PaymentAuthorizer.Result.APPROVED;
         };

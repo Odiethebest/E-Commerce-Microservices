@@ -15,12 +15,17 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -38,6 +43,10 @@ import java.util.concurrent.ThreadLocalRandom;
  * saved after every change, and its ID is reserved so no later cart gets it. When KV cannot
  * reserve one, the cart gets an ID from the memory-only range and is never saved, so it can
  * never overwrite, or be mistaken for, a cart in KV.
+ *
+ * <p>A cart's payment is authorized with an idempotency key that stays the same until the
+ * authorizer gives a final answer, so retrying a checkout whose payment outcome is unknown
+ * never charges twice.
  */
 @Service
 public class ShoppingCartService {
@@ -52,6 +61,8 @@ public class ShoppingCartService {
      * lock and a newcomer that creates a fresh one would then run concurrently.
      */
     private final Map<Integer, Object> cartLocks = new ConcurrentHashMap<>();
+    /** The payment attempt of each cart whose last checkout ended without a final answer. */
+    private final Map<Integer, PaymentAttempt> openPaymentAttempts = new ConcurrentHashMap<>();
 
     private final PaymentAuthorizer paymentAuthorizer;
     private final OrderPublisher orderPublisher;
@@ -136,6 +147,7 @@ public class ShoppingCartService {
 
             int orderId = authorizeAndPublish(cart, creditCardNumber);
             completedCheckouts.put(cartId, orderId);
+            openPaymentAttempts.remove(cartId);
             // So the cart is still checked out after a restart. Best effort, like every snapshot:
             // the order is already placed whatever happens here.
             saveSnapshot(cart, orderId);
@@ -145,13 +157,18 @@ public class ShoppingCartService {
 
     private int authorizeAndPublish(Cart cart, String creditCardNumber) {
         try {
-            PaymentAuthorizer.Result result = paymentAuthorizer.authorize(creditCardNumber);
+            PaymentAttempt attempt = paymentAttemptFor(cart.getCartId(), creditCardNumber);
+            PaymentAuthorizer.Result result = paymentAuthorizer.authorize(creditCardNumber, attempt.idempotencyKey());
             if (result == PaymentAuthorizer.Result.INVALID_FORMAT) {
+                openPaymentAttempts.remove(cart.getCartId());
                 throw new ServiceException(HttpStatus.BAD_REQUEST, "INVALID_FORMAT", "Invalid credit card format");
             }
             if (result == PaymentAuthorizer.Result.DECLINED) {
+                openPaymentAttempts.remove(cart.getCartId());
                 throw new ServiceException(HttpStatus.PAYMENT_REQUIRED, "DECLINED", "Payment declined");
             }
+            // Approved. Until the order is published the attempt stays open: if publishing
+            // fails, the next checkout gets this approval again instead of a second charge.
 
             int orderId = orderIds.next().orElseGet(ShoppingCartService::memoryOnlyId);
             orderPublisher.publish(orderMessage(orderId, cart));
@@ -179,6 +196,38 @@ public class ShoppingCartService {
         } catch (JsonProcessingException ex) {
             throw new IllegalStateException("Could not serialize order " + orderId, ex);
         }
+    }
+
+    /**
+     * The payment attempt a checkout makes, under the cart's lock. It continues the cart's open
+     * attempt, if the card is the same: that attempt may have been authorized without this
+     * service hearing of it (the authorizer timed out) or without the order being published, and
+     * its key makes the authorizer answer with that decision instead of charging again. Otherwise,
+     * a new attempt with a new key.
+     */
+    private PaymentAttempt paymentAttemptFor(int cartId, String creditCardNumber) {
+        String card = fingerprint(creditCardNumber);
+        PaymentAttempt open = openPaymentAttempts.get(cartId);
+        if (open != null && open.cardFingerprint().equals(card)) {
+            return open;
+        }
+        PaymentAttempt attempt = new PaymentAttempt(UUID.randomUUID().toString(), card);
+        openPaymentAttempts.put(cartId, attempt);
+        return attempt;
+    }
+
+    /** Identifies the card without keeping its number. */
+    private static String fingerprint(String creditCardNumber) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(creditCardNumber.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 is not available", ex);
+        }
+    }
+
+    private record PaymentAttempt(String idempotencyKey, String cardFingerprint) {
     }
 
     private void saveSnapshot(Cart cart, Integer orderId) {

@@ -136,7 +136,7 @@ class ShoppingCartServiceTest {
         }
 
         @Override
-        public Result authorize(String creditCardNumber) {
+        public Result authorize(String creditCardNumber, String idempotencyKey) {
             callCount++;
             return result;
         }

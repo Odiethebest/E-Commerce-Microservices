@@ -8,5 +8,10 @@ public interface PaymentAuthorizer {
         INVALID_FORMAT
     }
 
-    Result authorize(String creditCardNumber);
+    /**
+     * Authorizes a payment. Calls with the same {@code idempotencyKey} and card number are one
+     * payment: the authorizer decides it once and answers every call with that decision, so a
+     * retry never charges twice.
+     */
+    Result authorize(String creditCardNumber, String idempotencyKey);
 }
