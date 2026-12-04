@@ -203,6 +203,7 @@ if [[ "${status}" != "200" ]]; then
   exit 1
 fi
 
-wait_for_log_pattern "shopping-cart-service" "Failed to persist cart"
+# KvCartSnapshotStore logs this once its retries run out (wording since 9b63e3b).
+wait_for_log_pattern "shopping-cart-service" "KV save failed for cart ${cart_id_kv}"
 
 echo "[ok] Compose integration suite passed"
