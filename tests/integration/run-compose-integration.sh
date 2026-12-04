@@ -11,6 +11,7 @@ compose() {
 }
 
 RESPONSE_BODY=""
+RESPONSE_STATUS=""
 
 cleanup() {
   compose down -v --remove-orphans >/dev/null 2>&1 || true
@@ -34,7 +35,9 @@ request_json() {
   fi
   RESPONSE_BODY="$(cat "${tmp_file}")"
   rm -f "${tmp_file}"
-  echo "${status}"
+  # Set globals instead of echoing: callers used to run this in $(...), a subshell,
+  # so RESPONSE_BODY never reached them.
+  RESPONSE_STATUS="${status}"
 }
 
 wait_for_http() {
@@ -59,7 +62,7 @@ wait_for_http() {
 
 extract_json_number() {
   local key="$1"
-  python3 - "${key}" <<'PY' <<<"${RESPONSE_BODY}"
+  python3 -c '
 import json
 import sys
 
@@ -67,13 +70,13 @@ key = sys.argv[1]
 obj = json.load(sys.stdin)
 val = obj[key]
 print(val)
-PY
+' "${key}" <<<"${RESPONSE_BODY}"
 }
 
 extract_json_queue_metric() {
   local json_payload="$1"
   local metric="$2"
-  python3 - "${metric}" <<'PY' <<<"${json_payload}"
+  python3 -c '
 import json
 import sys
 
@@ -85,7 +88,7 @@ elif metric == "deliver_get":
     print(int(obj.get("message_stats", {}).get("deliver_get", 0)))
 else:
     raise SystemExit(f"unknown metric: {metric}")
-PY
+' "${metric}" <<<"${json_payload}"
 }
 
 wait_for_log_pattern() {
@@ -96,7 +99,7 @@ wait_for_log_pattern() {
   started="$(date +%s)"
 
   while true; do
-    if compose logs --no-color "${service}" | grep -q "${pattern}"; then
+    if grep -q "${pattern}" < <(compose logs --no-color "${service}"); then
       echo "[ok] Found log pattern in ${service}: ${pattern}"
       return 0
     fi
@@ -143,7 +146,8 @@ wait_for_http "credit-card-authorizer" "http://localhost:8082/health"
 wait_for_http "product-service" "http://localhost:8080/health"
 
 echo "[step] Verifying shopping-cart -> CCA -> RabbitMQ -> warehouse-consumer flow"
-status="$(request_json POST "http://localhost:8081/shopping-cart" '{"customer_id":1001}')"
+request_json POST "http://localhost:8081/shopping-cart" '{"customer_id":1001}'
+status="${RESPONSE_STATUS}"
 if [[ "${status}" != "201" ]]; then
   echo "[error] create cart failed: HTTP ${status}, body=${RESPONSE_BODY}" >&2
   exit 1
@@ -151,13 +155,15 @@ fi
 cart_id="$(extract_json_number "shopping_cart_id")"
 echo "[ok] cart created: ${cart_id}"
 
-status="$(request_json POST "http://localhost:8081/shopping-carts/${cart_id}/addItem" '{"product_id":101,"quantity":2}')"
+request_json POST "http://localhost:8081/shopping-carts/${cart_id}/addItem" '{"product_id":101,"quantity":2}'
+status="${RESPONSE_STATUS}"
 if [[ "${status}" != "204" ]]; then
   echo "[error] add item failed: HTTP ${status}, body=${RESPONSE_BODY}" >&2
   exit 1
 fi
 
-status="$(request_json POST "http://localhost:8081/shopping-carts/${cart_id}/checkout" '{"credit_card_number":"1234-5678-9012-3456"}')"
+request_json POST "http://localhost:8081/shopping-carts/${cart_id}/checkout" '{"credit_card_number":"1234-5678-9012-3456"}'
+status="${RESPONSE_STATUS}"
 if [[ "${status}" != "200" ]]; then
   echo "[error] checkout failed: HTTP ${status}, body=${RESPONSE_BODY}" >&2
   exit 1
@@ -174,7 +180,8 @@ compose up -d --build --force-recreate shopping-cart-service
 
 wait_for_http "shopping-cart-service (kv fallback mode)" "http://localhost:8081/health"
 
-status="$(request_json POST "http://localhost:8081/shopping-cart" '{"customer_id":2002}')"
+request_json POST "http://localhost:8081/shopping-cart" '{"customer_id":2002}'
+status="${RESPONSE_STATUS}"
 if [[ "${status}" != "201" ]]; then
   echo "[error] create cart (kv fallback) failed: HTTP ${status}, body=${RESPONSE_BODY}" >&2
   exit 1
@@ -182,13 +189,15 @@ fi
 cart_id_kv="$(extract_json_number "shopping_cart_id")"
 echo "[ok] cart created under kv fallback: ${cart_id_kv}"
 
-status="$(request_json POST "http://localhost:8081/shopping-carts/${cart_id_kv}/addItem" '{"product_id":202,"quantity":1}')"
+request_json POST "http://localhost:8081/shopping-carts/${cart_id_kv}/addItem" '{"product_id":202,"quantity":1}'
+status="${RESPONSE_STATUS}"
 if [[ "${status}" != "204" ]]; then
   echo "[error] add item (kv fallback) failed: HTTP ${status}, body=${RESPONSE_BODY}" >&2
   exit 1
 fi
 
-status="$(request_json GET "http://localhost:8081/shopping-carts/${cart_id_kv}")"
+request_json GET "http://localhost:8081/shopping-carts/${cart_id_kv}"
+status="${RESPONSE_STATUS}"
 if [[ "${status}" != "200" ]]; then
   echo "[error] get cart (kv fallback) failed: HTTP ${status}, body=${RESPONSE_BODY}" >&2
   exit 1

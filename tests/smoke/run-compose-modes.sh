@@ -9,6 +9,7 @@ LL_OVERLAY="${REPO_ROOT}/deploy/docker-compose.leaderless.yml"
 ENV_FILE="${REPO_ROOT}/deploy/.env.example"
 
 RESPONSE_BODY=""
+RESPONSE_STATUS=""
 
 compose_mode() {
   local overlay="$1"
@@ -39,19 +40,21 @@ request_json() {
   fi
   RESPONSE_BODY="$(cat "${tmp_file}")"
   rm -f "${tmp_file}"
-  echo "${status}"
+  # Set globals instead of echoing: callers used to run this in $(...), a subshell,
+  # so RESPONSE_BODY never reached them.
+  RESPONSE_STATUS="${status}"
 }
 
 extract_json_value() {
   local key="$1"
-  python3 - "${key}" <<'PY' <<<"${RESPONSE_BODY}"
+  python3 -c '
 import json
 import sys
 
 key = sys.argv[1]
 obj = json.load(sys.stdin)
 print(obj.get(key))
-PY
+' "${key}" <<<"${RESPONSE_BODY}"
 }
 
 wait_for_node() {
@@ -98,10 +101,12 @@ echo "[step] Leader-follower smoke"
 compose_mode "${LF_OVERLAY}" up -d --build
 wait_for_all_nodes
 
-status="$(request_json PUT "http://localhost:8080/kv" '{"key":"smoke-lf","value":"v1"}')"
+request_json PUT "http://localhost:8080/kv" '{"key":"smoke-lf","value":"v1"}'
+status="${RESPONSE_STATUS}"
 assert_status "${status}" "201" "leader write"
 
-status="$(request_json GET "http://localhost:8080/kv?key=smoke-lf")"
+request_json GET "http://localhost:8080/kv?key=smoke-lf"
+status="${RESPONSE_STATUS}"
 assert_status "${status}" "200" "leader read"
 lf_leader_value="$(extract_json_value "value")"
 if [[ "${lf_leader_value}" != "v1" ]]; then
@@ -109,7 +114,8 @@ if [[ "${lf_leader_value}" != "v1" ]]; then
   exit 1
 fi
 
-status="$(request_json GET "http://localhost:8081/local_read?key=smoke-lf")"
+request_json GET "http://localhost:8081/local_read?key=smoke-lf"
+status="${RESPONSE_STATUS}"
 assert_status "${status}" "200" "follower local read"
 lf_follower_value="$(extract_json_value "value")"
 if [[ "${lf_follower_value}" != "v1" ]]; then
@@ -117,7 +123,8 @@ if [[ "${lf_follower_value}" != "v1" ]]; then
   exit 1
 fi
 
-status="$(request_json PUT "http://localhost:8081/kv" '{"key":"smoke-lf-follower","value":"x"}')"
+request_json PUT "http://localhost:8081/kv" '{"key":"smoke-lf-follower","value":"x"}'
+status="${RESPONSE_STATUS}"
 assert_status "${status}" "503" "follower direct write rejection"
 
 compose_mode "${LF_OVERLAY}" down -v --remove-orphans
@@ -126,10 +133,12 @@ echo "[step] Leaderless smoke"
 compose_mode "${LL_OVERLAY}" up -d --build
 wait_for_all_nodes
 
-status="$(request_json PUT "http://localhost:8080/kv" '{"key":"smoke-ll-a","value":"v2"}')"
+request_json PUT "http://localhost:8080/kv" '{"key":"smoke-ll-a","value":"v2"}'
+status="${RESPONSE_STATUS}"
 assert_status "${status}" "201" "leaderless node1 write"
 
-status="$(request_json GET "http://localhost:8082/local_read?key=smoke-ll-a")"
+request_json GET "http://localhost:8082/local_read?key=smoke-ll-a"
+status="${RESPONSE_STATUS}"
 assert_status "${status}" "200" "leaderless node3 local read"
 ll_value_a="$(extract_json_value "value")"
 if [[ "${ll_value_a}" != "v2" ]]; then
@@ -137,10 +146,12 @@ if [[ "${ll_value_a}" != "v2" ]]; then
   exit 1
 fi
 
-status="$(request_json PUT "http://localhost:8083/kv" '{"key":"smoke-ll-b","value":"v3"}')"
+request_json PUT "http://localhost:8083/kv" '{"key":"smoke-ll-b","value":"v3"}'
+status="${RESPONSE_STATUS}"
 assert_status "${status}" "201" "leaderless node4 write"
 
-status="$(request_json GET "http://localhost:8081/kv?key=smoke-ll-b")"
+request_json GET "http://localhost:8081/kv?key=smoke-ll-b"
+status="${RESPONSE_STATUS}"
 assert_status "${status}" "200" "leaderless node2 read"
 ll_value_b="$(extract_json_value "value")"
 if [[ "${ll_value_b}" != "v3" ]]; then
